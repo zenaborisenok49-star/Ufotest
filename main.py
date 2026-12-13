@@ -85,7 +85,7 @@ class App:
                 y = int(self.h * (0.17 + i * 0.138))
                 pygame.draw.rect(self.scr, (14, 19, 32), (0, y - th//2, self.w, th))
                 for sx, sy, scol, sr in self.stars:
-                    pygame.draw.circle(self.scr, scol, (int((sx * self.w - self.spd * 0.35 * self.lt[i]) % self.w), int(y + sy * th)), max(1, int(sr * self.sc)))
+                    pygame.draw.circle(self.scr, scol, (int((sx * self.w + self.spd * self.lt[i]) % self.w), int(y + sy * th)), max(1, int(sr * self.sc)))
                 pygame.draw.line(self.scr, LINE, (0, y - th//2), (self.w, y - th//2), 1)
                 pygame.draw.line(self.scr, LINE, (0, y + th//2), (self.w, y + th//2), 1)
                 self.scr.blit(self.ufo, (int((self.spd * self.lt[i]) % span - self.uw), y - self.ufo.get_height()//2))

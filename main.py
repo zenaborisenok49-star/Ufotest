@@ -173,8 +173,7 @@ class Game:
         self.golden_active = False
         self.golden_rect = pygame.Rect(0, 0, 0, 0)
         self.golden_timer = 0
-        # Жёлтый бонус реже: 40-80 секунд
-        self.next_golden = pygame.time.get_ticks() + random.randint(40000, 80000)
+        self.next_golden = pygame.time.get_ticks() + random.randint(15000, 30000)
         self.buff_mult = 1
         self.buff_timer = 0
 
@@ -347,15 +346,6 @@ class Game:
             self.floating_texts.append(FloatingText(BASE_W//2, BASE_H//2, f"PRESTIGE! +{gain} CORES", NEON_PURPLE, 42, speed=1.5))
             self.save_game()
 
-    def spawn_golden(self):
-        """Спавн жёлтого бонуса только слева или справа от ядра"""
-        if random.choice([True, False]):
-            gx = random.randint(100, 400)
-        else:
-            gx = random.randint(BASE_W - 400, BASE_W - 100)
-        gy = random.randint(160, 520)
-        self.golden_rect = pygame.Rect(gx, gy, 40, 40)
-
     def handle_click(self, mx, my):
         # Обработка меню ЧИТОВ
         if self.cheat_menu_open:
@@ -409,29 +399,16 @@ class Game:
             self.do_prestige()
             return
 
-        # Приоритет: сначала проверяем жёлтый бонус, потом ядро
-        if self.golden_active and self.golden_rect.collidepoint(mx, my):
-            self.golden_active = False
-            self.buff_mult = 7
-            self.buff_timer = 10000
-            self.floating_texts.append(FloatingText(mx, my, "x7 BONUS!", NEON_GOLD, 36))
-            if self.gfx_level > 0 and len(self.particles) < 40:
-                for _ in range(20):
-                    self.particles.append(Particle(mx, my, NEON_GOLD))
-            if self.snd_on and snd_buy: snd_buy.play()
-            return
-
+        now = pygame.time.get_ticks()
+        
+        if now - self.last_click_time < 600:
+            self.combo = min(self.combo + 0.1, 5.0)
+        else:
+            self.combo = 1.0
+        self.combo_timer = 1200
+        self.last_click_time = now
+        
         if self.r_core.collidepoint(mx, my):
-            now = pygame.time.get_ticks()
-            
-            # Комбо растёт ТОЛЬКО при клике по ядру и с шагом 0.05
-            if now - self.last_click_time < 600:
-                self.combo = min(self.combo + 0.05, 5.0)
-            else:
-                self.combo = 1.0
-            self.combo_timer = 1200
-            self.last_click_time = now
-
             self.core_pulse = 1.0
             dmg = int(self.pwr * self.combo * self.buff_mult * self.prestige_mult)
             self.score += dmg
@@ -446,6 +423,16 @@ class Game:
             if self.snd_on and snd_click_base:
                 pitch = min(2.0, 0.8 + (self.combo * 0.2))
                 make_click_sound(pitch).play()
+                
+        elif self.golden_active and self.golden_rect.collidepoint(mx, my):
+            self.golden_active = False
+            self.buff_mult = 7
+            self.buff_timer = 10000
+            self.floating_texts.append(FloatingText(mx, my, "x7 BONUS!", NEON_GOLD, 36))
+            if self.gfx_level > 0 and len(self.particles) < 40:
+                for _ in range(20):
+                    self.particles.append(Particle(mx, my, NEON_GOLD))
+            if self.snd_on and snd_buy: snd_buy.play()
 
         elif self.b_pwr.collidepoint(mx, my) and self.score >= self.p_cost:
             self.score -= self.p_cost
@@ -588,8 +575,7 @@ class Game:
         
         if self.combo > 1.0:
             c_col = NEON_PINK if self.combo > 3.0 else NEON_CYAN
-            # Отображаем с двумя знаками, чтобы было видно шаг 0.05
-            c_txt = get_text(f"COMBO x{self.combo:.2f}", 32, c_col)
+            c_txt = get_text(f"COMBO x{self.combo:.1f}", 32, c_col)
             self.canvas.blit(c_txt, c_txt.get_rect(center=(BASE_W//2, int(140*self.sc))))
         
         if self.buff_timer > 0:
@@ -748,14 +734,13 @@ class Game:
                 if not self.golden_active and now > self.next_golden:
                     self.golden_active = True
                     self.golden_timer = 6000
-                    self.spawn_golden()
+                    self.golden_rect = pygame.Rect(random.randint(100, BASE_W-100), random.randint(200, BASE_H-200), 40, 40)
                 
                 if self.golden_active:
                     self.golden_timer -= dt * 16.666
                     if self.golden_timer <= 0:
                         self.golden_active = False
-                        # Жёлтый бонус реже: 40-80 секунд
-                        self.next_golden = now + random.randint(40000, 80000)
+                        self.next_golden = now + random.randint(15000, 30000)
 
             for p in self.particles: p.update(dt)
             self.particles = [p for p in self.particles if p.life > 0]

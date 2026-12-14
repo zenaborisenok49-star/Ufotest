@@ -171,7 +171,14 @@ class Game:
         self.core_pulse = 0.0
         
         self.is_fullscreen = False
-        self.screen = pygame.display.set_mode((BASE_W, BASE_H), pygame.RESIZABLE)
+        
+        # --- ФИКС БАГА С РАЗРЕШЕНИЕМ ---
+        # Узнаем реальный размер экрана, который дает Winlator
+        info = pygame.display.Info()
+        init_w = min(BASE_W, info.current_w)
+        init_h = min(BASE_H, info.current_h)
+        self.screen = pygame.display.set_mode((init_w, init_h), pygame.RESIZABLE)
+        
         pygame.display.set_caption("Neon Token Clicker HD")
         self.canvas = pygame.Surface((BASE_W, BASE_H))
         
@@ -225,7 +232,6 @@ class Game:
         self.b_pwr = pygame.Rect(px + int(20*sc), by, bw, bh)
         self.b_aut = pygame.Rect(px + pw - bw - int(20*sc), by, bw, bh)
 
-        # Кнопка Престижа (теперь ровно между ядром и нижней панелью, не перекрывает текст)
         self.b_prestige = pygame.Rect((BASE_W - int(320*sc))//2, int(490*sc), int(320*sc), int(45*sc))
 
         self.r_settings_bg = pygame.Rect(int(200*sc), int(100*sc), int(880*sc), int(520*sc))
@@ -243,7 +249,10 @@ class Game:
         if self.is_fullscreen:
             self.screen = pygame.display.set_mode((0, 0), pygame.FULLSCREEN)
         else:
-            self.screen = pygame.display.set_mode((BASE_W, BASE_H), pygame.RESIZABLE)
+            info = pygame.display.Info()
+            init_w = min(BASE_W, info.current_w)
+            init_h = min(BASE_H, info.current_h)
+            self.screen = pygame.display.set_mode((init_w, init_h), pygame.RESIZABLE)
 
     def get_prestige_cost(self):
         return int(10000 * ((self.prestige_cores + 1) ** 2))
@@ -487,10 +496,8 @@ class Game:
         self.canvas.blit(get_text(f"Clicks: {fmt(self.clicks)}", 20, TXT_SUB), (self.r_panel.left + 25, stats_y))
         self.canvas.blit(get_text(f"Auto: {fmt(self.cps)}/sec", 20, TXT_SUB), (self.r_panel.right - 160, stats_y))
 
-        # --- Prestige Button (Теперь ровно по центру между ядром и панелью) ---
+        # Prestige Button
         gain = self.get_prestige_gain()
-        
-        # Рисуем фон кнопки (подложку), чтобы текст всегда читался
         pygame.draw.rect(self.canvas, CARD_BG, self.b_prestige, border_radius=8)
         
         if gain > 0:
@@ -500,13 +507,11 @@ class Game:
             pt = get_text(f"PRESTIGE (+{gain} CORES)", 24, TXT_MAIN)
             self.canvas.blit(pt, pt.get_rect(center=self.b_prestige.center))
         else:
-            # Если престиж недоступен, показываем сколько осталось
             next_target = 10000 * ((self.prestige_cores + 1) ** 2)
             need = next_target - self.score
             pt = get_text(f"NEXT PRESTIGE IN {fmt(need)}", 20, TXT_SUB)
             self.canvas.blit(pt, pt.get_rect(center=self.b_prestige.center))
 
-        # Показываем текущий множитель прямо под кнопкой
         mult_txt = get_text(f"MULT: x{self.prestige_mult:.1f}", 18, NEON_PURPLE)
         self.canvas.blit(mult_txt, mult_txt.get_rect(center=(self.b_prestige.centerx, self.b_prestige.bottom + 15)))
 
@@ -519,7 +524,7 @@ class Game:
         if self.state == "settings":
             self.draw_settings(mx, my)
 
-        # Render
+        # --- УМНОЕ МАСШТАБИРОВАНИЕ ---
         screen_w, screen_h = self.screen.get_size()
         if screen_w == BASE_W and screen_h == BASE_H:
             self.screen.blit(self.canvas, (0, 0))
@@ -532,7 +537,7 @@ class Game:
             else:
                 scaled_canvas = pygame.transform.scale(self.canvas, (new_w, new_h))
                 
-            self.screen.fill((0, 0, 0))
+            self.screen.fill((0, 0, 0)) # Черный фон для полос
             offset_x = (screen_w - new_w) // 2
             offset_y = (screen_h - new_h) // 2
             self.screen.blit(scaled_canvas, (offset_x, offset_y))

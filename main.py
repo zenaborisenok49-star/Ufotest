@@ -40,6 +40,7 @@ _FONTS = {}
 _TEXT_CACHE = {}
 
 def F(size, bold=True):
+    size = max(8, int(size))
     key = (size, bold)
     if key not in _FONTS:
         try:
@@ -51,6 +52,7 @@ def F(size, bold=True):
     return _FONTS[key]
 
 def get_text(text, size, color, bold=True):
+    size = max(8, int(size))
     key = (str(text), size, color, bold)
     if key not in _TEXT_CACHE:
         _TEXT_CACHE[key] = F(size, bold).render(str(text), True, color)
@@ -110,9 +112,9 @@ class FloatingText:
         self.y -= self.speed * dt
         self.life -= dt
 
-    def draw(self, surf):
+    def draw(self, surf, sc=1.0):
         if self.life <= 0: return
-        img = get_text(self.text, self.size, self.color)
+        img = get_text(self.text, self.size * sc, self.color)
         surf.blit(img, (int(self.x - img.get_width()//2), int(self.y)))
 
 class Particle:
@@ -189,15 +191,15 @@ class Game:
 
         self.save_timer = pygame.time.get_ticks()
 
+    def fs(self, base_size):
+        return max(8, int(base_size * self.sc))
+
     def update_resolution(self):
-        """Адаптивно подстраивает виртуальный холст под пропорции текущего окна/экрана."""
         screen_w, screen_h = self.screen.get_size()
         if screen_h <= 720:
-            # На маленьких экранах рисуем 1:1 (максимальная четкость и FPS)
             self.vh = max(180, screen_h)
             self.vw = max(200, screen_w)
         else:
-            # На больших экранах виртуальная высота 720p, ширина по пропорциям экрана
             self.vh = 720
             self.vw = int(720 * screen_w / screen_h)
 
@@ -271,16 +273,17 @@ class Game:
         cx = self.vw // 2
 
         self.r_fps = pygame.Rect(int(15*sc), int(15*sc), int(80*sc), int(30*sc))
-        self.r_snd = pygame.Rect(int(105*sc), int(15*sc), int(120*sc), int(30*sc))
-        self.r_fs = pygame.Rect(self.vw - int(200*sc), int(15*sc), int(140*sc), int(30*sc))
-        self.r_gear = pygame.Rect(self.vw - int(50*sc), int(15*sc), int(32*sc), int(32*sc))
+        self.r_snd = pygame.Rect(int(105*sc), int(15*sc), int(130*sc), int(30*sc))
+        # Расширенная кнопка FULLSCREEN + разведена с шестерёнкой
+        self.r_fs = pygame.Rect(self.vw - int(225*sc), int(15*sc), int(170*sc), int(30*sc))
+        self.r_gear = pygame.Rect(self.vw - int(45*sc), int(15*sc), int(30*sc), int(30*sc))
 
         bs = int(220 * sc)
         self.core_center = (cx, int(330 * sc))
         self.r_core = pygame.Rect(0, 0, bs, bs)
         self.r_core.center = self.core_center
 
-        pw, ph = int(500*sc), int(140*sc)
+        pw, ph = int(520*sc), int(140*sc)
         px, py = (self.vw - pw)//2, self.vh - ph - int(25*sc)
         self.r_panel = pygame.Rect(px, py, pw, ph)
 
@@ -291,17 +294,14 @@ class Game:
 
         self.b_prestige = pygame.Rect((self.vw - int(320*sc))//2, int(445*sc), int(320*sc), int(45*sc))
 
-        # --- Настройки (центрированы под любой формат) ---
+        # Настройки
         bg_w = min(self.vw - int(40*sc), int(880*sc))
         bg_h = int(520*sc)
         bg_x = (self.vw - bg_w) // 2
         bg_y = (self.vh - bg_h) // 2
         self.r_settings_bg = pygame.Rect(bg_x, bg_y, bg_w, bg_h)
 
-        # FPS кнопки
-        fw = int(100*sc)
-        fh = int(45*sc)
-        fgap = int(20*sc)
+        fw, fh, fgap = int(100*sc), int(45*sc), int(20*sc)
         f_total = fw * 4 + fgap * 3
         fx = cx - f_total // 2
         fy = bg_y + int(120*sc)
@@ -310,10 +310,7 @@ class Game:
         self.b_fps_120 = pygame.Rect(fx + (fw + fgap)*2, fy, fw, fh)
         self.b_fps_inf = pygame.Rect(fx + (fw + fgap)*3, fy, fw, fh)
 
-        # Graphics кнопки
-        gw = int(130*sc)
-        gh = int(45*sc)
-        ggap = int(20*sc)
+        gw, gh, ggap = int(130*sc), int(45*sc), int(20*sc)
         g_total = gw * 3 + ggap * 2
         gx = cx - g_total // 2
         gy = bg_y + int(240*sc)
@@ -321,10 +318,7 @@ class Game:
         self.b_gfx_med = pygame.Rect(gx + (gw + ggap), gy, gw, gh)
         self.b_gfx_high = pygame.Rect(gx + (gw + ggap)*2, gy, gw, gh)
 
-        # Нижние кнопки настроек
-        rw = int(200*sc)
-        cw = int(150*sc)
-        b_gap = int(30*sc)
+        rw, cw, b_gap = int(200*sc), int(150*sc), int(30*sc)
         total_bw = rw + cw + b_gap
         bx = cx - total_bw // 2
         by_btn = bg_y + bg_h - int(90*sc)
@@ -457,14 +451,14 @@ class Game:
 
     def draw_gear(self, surf, rect):
         cx, cy = rect.center
-        r = rect.width // 2 - 6
-        draw_aa_circle(surf, TXT_MAIN, (cx, cy), r, 3)
-        draw_aa_circle(surf, TXT_MAIN, (cx, cy), r//2, 3)
+        r = max(4, rect.width // 2 - int(5 * self.sc))
+        draw_aa_circle(surf, TXT_MAIN, (cx, cy), r, max(1, int(3*self.sc)))
+        draw_aa_circle(surf, TXT_MAIN, (cx, cy), max(2, r//2), max(1, int(3*self.sc)))
         for i in range(8):
             ang = i * (math.pi / 4)
             ex = cx + math.cos(ang) * (r + 2)
             ey = cy + math.sin(ang) * (r + 2)
-            draw_aa_circle(surf, TXT_MAIN, (int(ex), int(ey)), 4)
+            draw_aa_circle(surf, TXT_MAIN, (int(ex), int(ey)), max(1, int(4*self.sc)))
 
     def draw_settings(self, mx, my):
         sc = self.sc
@@ -476,42 +470,42 @@ class Game:
         pygame.draw.rect(self.canvas, CARD_BG, self.r_settings_bg, border_radius=16)
         pygame.draw.rect(self.canvas, CARD_BORDER, self.r_settings_bg, 2, border_radius=16)
 
-        t = get_text("SETTINGS", 48, TXT_MAIN)
+        t = get_text("SETTINGS", self.fs(46), TXT_MAIN)
         self.canvas.blit(t, t.get_rect(center=(self.r_settings_bg.centerx, self.r_settings_bg.top + int(50*sc))))
 
-        fps_lbl = get_text("FPS LIMIT", 24, TXT_SUB)
-        self.canvas.blit(fps_lbl, (self.b_fps_30.left, self.b_fps_30.top - int(35*sc)))
+        fps_lbl = get_text("FPS LIMIT", self.fs(22), TXT_SUB)
+        self.canvas.blit(fps_lbl, (self.b_fps_30.left, self.b_fps_30.top - int(32*sc)))
 
         fps_btns = [(self.b_fps_30, "30", 30), (self.b_fps_60, "60", 60), (self.b_fps_120, "120", 120), (self.b_fps_inf, "MAX", 0)]
         for r, txt, val in fps_btns:
             col = BTN_ACTIVE if self.fps_limit == val else CARD_BG
             pygame.draw.rect(self.canvas, col, r, border_radius=8)
             pygame.draw.rect(self.canvas, TXT_MAIN, r, 2, border_radius=8)
-            t = get_text(txt, 22, TXT_MAIN)
+            t = get_text(txt, self.fs(20), TXT_MAIN)
             self.canvas.blit(t, t.get_rect(center=r.center))
 
-        gfx_lbl = get_text("GRAPHICS", 24, TXT_SUB)
-        self.canvas.blit(gfx_lbl, (self.b_gfx_low.left, self.b_gfx_low.top - int(35*sc)))
+        gfx_lbl = get_text("GRAPHICS", self.fs(22), TXT_SUB)
+        self.canvas.blit(gfx_lbl, (self.b_gfx_low.left, self.b_gfx_low.top - int(32*sc)))
 
         gfx_btns = [(self.b_gfx_low, "LOW", 0), (self.b_gfx_med, "MEDIUM", 1), (self.b_gfx_high, "HIGH", 2)]
         for r, txt, val in gfx_btns:
             col = BTN_ACTIVE if self.gfx_level == val else CARD_BG
             pygame.draw.rect(self.canvas, col, r, border_radius=8)
             pygame.draw.rect(self.canvas, TXT_MAIN, r, 2, border_radius=8)
-            t = get_text(txt, 20, TXT_MAIN)
+            t = get_text(txt, self.fs(18), TXT_MAIN)
             self.canvas.blit(t, t.get_rect(center=r.center))
 
-        p_txt = get_text(f"PRESTIGE CORES: {self.prestige_cores}", 24, NEON_PURPLE)
-        self.canvas.blit(p_txt, p_txt.get_rect(center=(self.r_settings_bg.centerx, self.b_reset.top - int(75*sc))))
-        m_txt = get_text(f"INCOME MULTIPLIER: x{self.prestige_mult:.1f}", 24, NEON_PURPLE)
-        self.canvas.blit(m_txt, m_txt.get_rect(center=(self.r_settings_bg.centerx, self.b_reset.top - int(40*sc))))
+        p_txt = get_text(f"PRESTIGE CORES: {self.prestige_cores}", self.fs(20), NEON_PURPLE)
+        self.canvas.blit(p_txt, p_txt.get_rect(center=(self.r_settings_bg.centerx, self.b_reset.top - int(70*sc))))
+        m_txt = get_text(f"INCOME MULTIPLIER: x{self.prestige_mult:.1f}", self.fs(20), NEON_PURPLE)
+        self.canvas.blit(m_txt, m_txt.get_rect(center=(self.r_settings_bg.centerx, self.b_reset.top - int(38*sc))))
 
         pygame.draw.rect(self.canvas, (180, 50, 50), self.b_reset, border_radius=8)
-        t = get_text("RESET DATA", 20, TXT_MAIN)
+        t = get_text("RESET DATA", self.fs(18), TXT_MAIN)
         self.canvas.blit(t, t.get_rect(center=self.b_reset.center))
 
         pygame.draw.rect(self.canvas, NEON_PINK, self.b_close, border_radius=8)
-        t = get_text("BACK", 24, TXT_MAIN)
+        t = get_text("BACK", self.fs(20), TXT_MAIN)
         self.canvas.blit(t, t.get_rect(center=self.b_close.center))
 
     def draw_ui(self, fps, mx, my, dt):
@@ -520,30 +514,30 @@ class Game:
 
         # --- Top Bar ---
         pygame.draw.rect(self.canvas, CARD_BG, self.r_fps, border_radius=8)
-        self.canvas.blit(get_text(fps, 22, TXT_SUB), get_text(fps, 22, TXT_SUB).get_rect(center=self.r_fps.center))
+        self.canvas.blit(get_text(fps, self.fs(20), TXT_SUB), get_text(fps, self.fs(20), TXT_SUB).get_rect(center=self.r_fps.center))
 
         pygame.draw.rect(self.canvas, CARD_BG, self.r_snd, border_radius=8)
-        st = get_text("SOUND: ON" if self.snd_on else "SOUND: OFF", 20, NEON_CYAN if self.snd_on else TXT_SUB)
+        st = get_text("SOUND: ON" if self.snd_on else "SOUND: OFF", self.fs(18), NEON_CYAN if self.snd_on else TXT_SUB)
         self.canvas.blit(st, st.get_rect(center=self.r_snd.center))
 
         pygame.draw.rect(self.canvas, CARD_BG, self.r_fs, border_radius=8)
         fs_text = "FULLSCREEN" if not self.is_fullscreen else "WINDOWED"
-        rt = get_text(fs_text, 20, TXT_MAIN)
+        rt = get_text(fs_text, self.fs(17), TXT_MAIN)
         self.canvas.blit(rt, rt.get_rect(center=self.r_fs.center))
 
         self.draw_gear(self.canvas, self.r_gear)
 
         # --- Game UI ---
-        sc_t = get_text(fmt(self.score), 64, TXT_MAIN)
+        sc_t = get_text(fmt(self.score), self.fs(64), TXT_MAIN)
         self.canvas.blit(sc_t, sc_t.get_rect(center=(self.vw//2, int(80*sc))))
 
         if self.combo > 1.0:
             c_col = NEON_PINK if self.combo > 3.0 else NEON_CYAN
-            c_txt = get_text(f"COMBO x{self.combo:.1f}", 32, c_col)
+            c_txt = get_text(f"COMBO x{self.combo:.1f}", self.fs(30), c_col)
             self.canvas.blit(c_txt, c_txt.get_rect(center=(self.vw//2, int(140*sc))))
 
         if self.buff_timer > 0:
-            b_txt = get_text(f"BONUS x{self.buff_mult} ({self.buff_timer//1000}s)", 28, NEON_GOLD)
+            b_txt = get_text(f"BONUS x{self.buff_mult} ({self.buff_timer//1000}s)", self.fs(26), NEON_GOLD)
             self.canvas.blit(b_txt, b_txt.get_rect(center=(self.vw//2, int(180*sc))))
 
         # Core
@@ -561,17 +555,18 @@ class Game:
         main_col = NEON_GOLD if self.buff_timer > 0 else (NEON_PURPLE if self.prestige_cores > 0 else NEON_CYAN)
 
         draw_aa_circle(self.canvas, CARD_BG, self.core_center, draw_r.width//2, 0)
-        draw_aa_circle(self.canvas, main_col, self.core_center, draw_r.width//2, 5)
+        draw_aa_circle(self.canvas, main_col, self.core_center, draw_r.width//2, max(2, int(5*sc)))
 
-        f_img = get_text("F", 90, main_col)
+        f_img = get_text("F", self.fs(90), main_col)
         self.canvas.blit(f_img, f_img.get_rect(center=self.core_center))
-        f_sub = get_text("+ " + fmt(self.pwr * self.combo * self.buff_mult * self.prestige_mult), 24, TXT_SUB)
+        f_sub = get_text("+ " + fmt(self.pwr * self.combo * self.buff_mult * self.prestige_mult), self.fs(22), TXT_SUB)
         self.canvas.blit(f_sub, f_sub.get_rect(center=(self.core_center[0], self.core_center[1] + int(70*sc))))
 
         # Golden
         if self.golden_active:
-            draw_aa_circle(self.canvas, NEON_GOLD, self.golden_rect.center, 25, 0)
-            draw_aa_circle(self.canvas, (255, 255, 255), self.golden_rect.center, 12, 0)
+            gr = max(10, int(25*sc))
+            draw_aa_circle(self.canvas, NEON_GOLD, self.golden_rect.center, gr, 0)
+            draw_aa_circle(self.canvas, (255, 255, 255), self.golden_rect.center, gr//2, 0)
 
         # Bottom Panel
         pygame.draw.rect(self.canvas, CARD_BG, self.r_panel, border_radius=12)
@@ -587,15 +582,22 @@ class Game:
         if self.b_aut.collidepoint(mx, my) and a_ok: a_col = (60, 255, 150)
         pygame.draw.rect(self.canvas, a_col, self.b_aut, border_radius=10)
 
-        self.canvas.blit(get_text("UPGRADE CLICK", 22, TXT_MAIN), get_text("UPGRADE CLICK", 22, TXT_MAIN).get_rect(center=(self.b_pwr.centerx, self.b_pwr.top + int(18*sc))))
-        self.canvas.blit(get_text(f"Cost: {fmt(self.p_cost)}", 20, BG_DARK), get_text(f"Cost: {fmt(self.p_cost)}", 20, BG_DARK).get_rect(center=(self.b_pwr.centerx, self.b_pwr.top + int(40*sc))))
+        # Тексты кнопок (масштабированные, с запасом по ширине)
+        t1 = get_text("UPGRADE CLICK", self.fs(19), TXT_MAIN)
+        self.canvas.blit(t1, t1.get_rect(center=(self.b_pwr.centerx, self.b_pwr.top + int(17*sc))))
+        t2 = get_text(f"Cost: {fmt(self.p_cost)}", self.fs(16), BG_DARK)
+        self.canvas.blit(t2, t2.get_rect(center=(self.b_pwr.centerx, self.b_pwr.top + int(38*sc))))
 
-        self.canvas.blit(get_text("AUTO-CLICKER", 22, TXT_MAIN), get_text("AUTO-CLICKER", 22, TXT_MAIN).get_rect(center=(self.b_aut.centerx, self.b_aut.top + int(18*sc))))
-        self.canvas.blit(get_text(f"Cost: {fmt(self.a_cost)}", 20, BG_DARK), get_text(f"Cost: {fmt(self.a_cost)}", 20, BG_DARK).get_rect(center=(self.b_aut.centerx, self.b_aut.top + int(40*sc))))
+        t3 = get_text("AUTO-CLICKER", self.fs(19), TXT_MAIN)
+        self.canvas.blit(t3, t3.get_rect(center=(self.b_aut.centerx, self.b_aut.top + int(17*sc))))
+        t4 = get_text(f"Cost: {fmt(self.a_cost)}", self.fs(16), BG_DARK)
+        self.canvas.blit(t4, t4.get_rect(center=(self.b_aut.centerx, self.b_aut.top + int(38*sc))))
 
         stats_y = self.r_panel.top + int(18*sc)
-        self.canvas.blit(get_text(f"Clicks: {fmt(self.clicks)}", 20, TXT_SUB), (self.r_panel.left + int(25*sc), stats_y))
-        self.canvas.blit(get_text(f"Auto: {fmt(self.cps)}/sec", 20, TXT_SUB), (self.r_panel.right - int(160*sc), stats_y))
+        st1 = get_text(f"Clicks: {fmt(self.clicks)}", self.fs(17), TXT_SUB)
+        st2 = get_text(f"Auto: {fmt(self.cps)}/sec", self.fs(17), TXT_SUB)
+        self.canvas.blit(st1, (self.r_panel.left + int(25*sc), stats_y))
+        self.canvas.blit(st2, (self.r_panel.right - st2.get_width() - int(25*sc), stats_y))
 
         # Prestige Button
         cost = self.get_prestige_cost()
@@ -605,26 +607,26 @@ class Game:
             p_col = NEON_PURPLE
             if self.b_prestige.collidepoint(mx, my): p_col = (220, 100, 255)
             pygame.draw.rect(self.canvas, p_col, self.b_prestige, border_radius=8)
-            pt = get_text(f"PRESTIGE (+1 CORE) x{self.prestige_mult:.0f}", 22, TXT_MAIN)
+            pt = get_text(f"PRESTIGE (+1 CORE) x{self.prestige_mult:.0f}", self.fs(19), TXT_MAIN)
             self.canvas.blit(pt, pt.get_rect(center=self.b_prestige.center))
         else:
             need = cost - self.score
-            pt = get_text(f"NEXT PRESTIGE IN {fmt(need)}", 20, TXT_SUB)
+            pt = get_text(f"NEXT PRESTIGE IN {fmt(need)}", self.fs(17), TXT_SUB)
             self.canvas.blit(pt, pt.get_rect(center=self.b_prestige.center))
 
-        mult_txt = get_text(f"MULT: x{self.prestige_mult:.1f}", 18, NEON_CYAN)
-        self.canvas.blit(mult_txt, mult_txt.get_rect(center=(self.b_prestige.centerx, self.b_prestige.bottom + int(15*sc))))
+        mult_txt = get_text(f"MULT: x{self.prestige_mult:.1f}", self.fs(17), NEON_CYAN)
+        self.canvas.blit(mult_txt, mult_txt.get_rect(center=(self.b_prestige.centerx, self.b_prestige.bottom + int(14*sc))))
 
         # Effects
         for p in self.particles:
             p.draw(self.canvas)
         for ft in self.floating_texts:
-            ft.draw(self.canvas)
+            ft.draw(self.canvas, sc)
 
         if self.state == "settings":
             self.draw_settings(mx, my)
 
-        # --- РЕНДЕР НА ЭКРАН БЕЗ ЧЕРНЫХ ПОЛОС ---
+        # Render
         screen_w, screen_h = self.screen.get_size()
         if screen_w == self.vw and screen_h == self.vh:
             self.screen.blit(self.canvas, (0, 0))
@@ -689,10 +691,11 @@ class Game:
                 if not self.golden_active and now > self.next_golden:
                     self.golden_active = True
                     self.golden_timer = 6000
+                    gr_sz = int(40 * self.sc)
                     self.golden_rect = pygame.Rect(
                         random.randint(100, self.vw - 100),
                         random.randint(int(200*self.sc), self.vh - int(200*self.sc)),
-                        40, 40
+                        gr_sz, gr_sz
                     )
 
                 if self.golden_active:

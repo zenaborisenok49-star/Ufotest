@@ -3,7 +3,7 @@ import array
 import pygame
 import sys
 import random
-import pygame.gfxdraw # Для сглаженных кругов
+import pygame.gfxdraw
 
 pygame.init()
 try:
@@ -12,7 +12,7 @@ try:
 except Exception:
     SND_OK = False
 
-# --- CONSTANTS (Подняли разрешение до HD) ---
+# --- CONSTANTS ---
 BASE_W, BASE_H = 1280, 720
 BG_DARK = (12, 14, 20)
 CARD_BG = (24, 28, 40)
@@ -35,7 +35,6 @@ _TEXT_CACHE = {}
 def F(size, bold=True):
     key = (size, bold)
     if key not in _FONTS:
-        # Используем сглаженные шрифты
         try:
             font = pygame.font.SysFont("segoeui", size, bold=bold)
         except:
@@ -47,7 +46,6 @@ def F(size, bold=True):
 def get_text(text, size, color, bold=True):
     key = (str(text), size, color, bold)
     if key not in _TEXT_CACHE:
-        # Сглаживание текста включено (True)
         _TEXT_CACHE[key] = F(size, bold).render(str(text), True, color)
     return _TEXT_CACHE[key]
 
@@ -80,7 +78,7 @@ def make_buy_sound():
 
 def make_prestige_sound():
     if not SND_OK: return None
-    n = int(44100 * 0.5)
+    n = int(44100 * 0.6)
     buf = array.array("h")
     for i in range(n):
         t = i / 44100
@@ -95,13 +93,14 @@ snd_prestige = make_prestige_sound()
 
 # --- EFFECTS ---
 class FloatingText:
-    def __init__(self, x, y, text, color, size=24):
+    def __init__(self, x, y, text, color, size=24, speed=3.0):
         self.x, self.y = x, y
         self.text, self.color, self.size = text, color, size
+        self.speed = speed
         self.life = 40.0
 
     def update(self, dt):
-        self.y -= 3.0 * dt
+        self.y -= self.speed * dt
         self.life -= dt
 
     def draw(self, surf):
@@ -131,7 +130,6 @@ class Particle:
         if self.life <= 0: return
         pygame.draw.circle(surf, self.color, (int(self.x), int(self.y)), self.size)
 
-# --- ФУНКЦИЯ ДЛЯ СГЛАЖЕННЫХ КРУГОВ ---
 def draw_aa_circle(surf, color, center, radius, width=0):
     try:
         if width == 0:
@@ -155,7 +153,7 @@ class Game:
         self.prestige_mult = 1.0 
         
         self.fps_limit = 60
-        self.gfx_level = 2 # 0=Low, 1=Med, 2=High
+        self.gfx_level = 2 
         
         self.combo = 1
         self.combo_timer = 0
@@ -185,14 +183,13 @@ class Game:
         self.bg_surface = pygame.Surface((BASE_W, BASE_H))
         self.bg_surface.fill(BG_DARK)
         if self.gfx_level > 0:
-            # Сетка стала чуть ярче и толще для HD
             for x in range(0, BASE_W, 50):
                 pygame.draw.line(self.bg_surface, (22, 26, 38), (x, 0), (x, BASE_H))
             for y in range(0, BASE_H, 50):
                 pygame.draw.line(self.bg_surface, (22, 26, 38), (0, y), (BASE_W, y))
 
     def create_glow(self):
-        gs = 500 # Размер свечения
+        gs = 500
         self.glow_surf = pygame.Surface((gs, gs), pygame.SRCALPHA)
         for i in range(4, 0, -1):
             pygame.draw.circle(self.glow_surf, (*NEON_CYAN, 12), (gs//2, gs//2), (gs//2) - i*12)
@@ -206,22 +203,19 @@ class Game:
             pygame.draw.circle(self.glow_surf_purple, (*NEON_PURPLE, 12), (gs//2, gs//2), (gs//2) - i*12)
 
     def setup_ui(self):
-        self.sc = BASE_H / 720.0 # Масштабируем от 720p
+        self.sc = BASE_H / 720.0
         sc = self.sc
         
-        # Верхняя панель (увеличено под HD)
         self.r_fps = pygame.Rect(int(15*sc), int(15*sc), int(80*sc), int(30*sc))
         self.r_snd = pygame.Rect(int(105*sc), int(15*sc), int(120*sc), int(30*sc))
         self.r_fs = pygame.Rect(BASE_W - int(200*sc), int(15*sc), int(140*sc), int(30*sc))
         self.r_gear = pygame.Rect(BASE_W - int(50*sc), int(15*sc), int(32*sc), int(32*sc))
         
-        # Ядро
         bs = int(220 * sc)
         self.core_center = (BASE_W // 2, int(330 * sc))
         self.r_core = pygame.Rect(0, 0, bs, bs)
         self.r_core.center = self.core_center
         
-        # Нижняя панель
         pw, ph = int(500*sc), int(140*sc)
         px, py = (BASE_W - pw)//2, BASE_H - ph - int(25*sc)
         self.r_panel = pygame.Rect(px, py, pw, ph)
@@ -231,10 +225,9 @@ class Game:
         self.b_pwr = pygame.Rect(px + int(20*sc), by, bw, bh)
         self.b_aut = pygame.Rect(px + pw - bw - int(20*sc), by, bw, bh)
 
-        # Кнопка Престижа
-        self.b_prestige = pygame.Rect((BASE_W - int(300*sc))//2, int(530*sc), int(300*sc), int(45*sc))
+        # Кнопка Престижа (опущена чуть ниже, чтобы не мешать)
+        self.b_prestige = pygame.Rect((BASE_W - int(300*sc))//2, int(560*sc), int(300*sc), int(45*sc))
 
-        # Settings UI
         self.r_settings_bg = pygame.Rect(int(200*sc), int(100*sc), int(880*sc), int(520*sc))
         self.b_fps_30 = pygame.Rect(int(350*sc), int(220*sc), int(100*sc), int(45*sc))
         self.b_fps_60 = pygame.Rect(int(470*sc), int(220*sc), int(100*sc), int(45*sc))
@@ -252,17 +245,23 @@ class Game:
         else:
             self.screen = pygame.display.set_mode((BASE_W, BASE_H), pygame.RESIZABLE)
 
+    def get_prestige_cost(self):
+        # Динамический порог: 10k * (ядра + 1)^2
+        return int(10000 * ((self.prestige_cores + 1) ** 2))
+
     def get_prestige_gain(self):
-        if self.score < 10000:
-            return 0
-        return int(math.sqrt(self.score / 10000))
+        # Считаем, сколько всего ядер полагается за текущий счет
+        total_cores = int(math.sqrt(self.score / 10000))
+        # Отнимаем те, что уже есть
+        return max(0, total_cores - self.prestige_cores)
 
     def do_prestige(self):
-        cores_gain = self.get_prestige_gain()
-        if cores_gain > 0:
-            self.prestige_cores += cores_gain
+        gain = self.get_prestige_gain()
+        if gain > 0:
+            self.prestige_cores += gain
             self.prestige_mult = 1.0 + (self.prestige_cores * 1.5) 
             
+            # Стартовый капитал: 1000 очков за каждое ядро
             self.score = self.prestige_cores * 1000
             self.clicks = 0
             self.pwr = 1
@@ -276,7 +275,9 @@ class Game:
             self.floating_texts.clear()
             
             if self.snd_on and snd_prestige: snd_prestige.play()
-            self.floating_texts.append(FloatingText(BASE_W//2, 400, f"PRESTIGE! x{self.prestige_mult:.1f} MULT", NEON_PURPLE, 36))
+            
+            # Текст теперь появляется по центру экрана и красиво улетает вверх
+            self.floating_texts.append(FloatingText(BASE_W//2, BASE_H//2, f"PRESTIGE! +{gain} CORES", NEON_PURPLE, 42, speed=1.5))
 
     def handle_click(self, mx, my):
         if self.state == "settings":
@@ -357,7 +358,6 @@ class Game:
             self.toggle_fullscreen()
 
     def draw_gear(self, surf, rect):
-        # Более красивая и четкая шестеренка
         cx, cy = rect.center
         r = rect.width // 2 - 6
         draw_aa_circle(surf, TXT_MAIN, (cx, cy), r, 3)
@@ -411,7 +411,6 @@ class Game:
         t = get_text("BACK", 24, TXT_MAIN)
         self.canvas.blit(t, t.get_rect(center=self.b_close.center))
 
-
     def draw_ui(self, fps, mx, my, dt):
         self.canvas.blit(self.bg_surface, (0, 0))
         
@@ -457,7 +456,6 @@ class Game:
 
         main_col = NEON_GOLD if self.buff_timer > 0 else (NEON_PURPLE if self.prestige_cores > 0 else NEON_CYAN)
         
-        # Сглаженные круги ядра
         draw_aa_circle(self.canvas, CARD_BG, self.core_center, draw_r.width//2, 0)
         draw_aa_circle(self.canvas, main_col, self.core_center, draw_r.width//2, 5)
         
@@ -504,8 +502,10 @@ class Game:
             pt = get_text(f"PRESTIGE (+{gain} CORES)", 24, TXT_MAIN)
             self.canvas.blit(pt, pt.get_rect(center=self.b_prestige.center))
         else:
-            need = 10000 - self.score
-            pt = get_text(f"PRESTIGE IN {fmt(need)}", 20, TXT_SUB)
+            # Показываем, сколько нужно до следующего ядра
+            next_target = 10000 * ((self.prestige_cores + 1) ** 2)
+            need = next_target - self.score
+            pt = get_text(f"NEXT PRESTIGE IN {fmt(need)}", 20, TXT_SUB)
             self.canvas.blit(pt, pt.get_rect(center=self.b_prestige.center))
 
         # Effects
@@ -517,7 +517,7 @@ class Game:
         if self.state == "settings":
             self.draw_settings(mx, my)
 
-        # --- RENDER TO SCREEN (УЛУЧШЕННОЕ СГЛАЖИВАНИЕ) ---
+        # Render
         screen_w, screen_h = self.screen.get_size()
         if screen_w == BASE_W and screen_h == BASE_H:
             self.screen.blit(self.canvas, (0, 0))
@@ -525,11 +525,9 @@ class Game:
             scale = min(screen_w / BASE_W, screen_h / BASE_H)
             new_w, new_h = int(BASE_W * scale), int(BASE_H * scale)
             
-            # Если графика HIGH или MEDIUM - используем гладкое растяжение (smoothscale)
             if self.gfx_level > 0:
                 scaled_canvas = pygame.transform.smoothscale(self.canvas, (new_w, new_h))
             else:
-                # Если LOW - используем быстрый scale (для слабых ПК)
                 scaled_canvas = pygame.transform.scale(self.canvas, (new_w, new_h))
                 
             self.screen.fill((0, 0, 0))

@@ -22,6 +22,7 @@ TXT_SUB = (140, 150, 170)
 NEON_CYAN = (0, 255, 255)
 NEON_PINK = (255, 0, 128)
 NEON_GOLD = (255, 200, 50)
+NEON_PURPLE = (180, 50, 255) # Цвет престижа
 BTN_BUY = (40, 200, 120)
 BTN_DISABLED = (50, 55, 70)
 BTN_ACTIVE = (80, 120, 200)
@@ -74,8 +75,21 @@ def make_buy_sound():
         buf.append(int(max(-1, min(1, val * 0.5)) * 15000))
     return pygame.mixer.Sound(buffer=buf)
 
+def make_prestige_sound():
+    if not SND_OK: return None
+    n = int(44100 * 0.5)
+    buf = array.array("h")
+    for i in range(n):
+        t = i / 44100
+        # Нисходящий/восходящий синт
+        freq = 440 + (t * 880)
+        val = math.sin(2 * math.pi * freq * t) * math.exp(-t * 4)
+        buf.append(int(max(-1, min(1, val)) * 15000))
+    return pygame.mixer.Sound(buffer=buf)
+
 snd_click_base = make_click_sound(1.0)
 snd_buy = make_buy_sound()
+snd_prestige = make_prestige_sound()
 
 # --- EFFECTS ---
 class FloatingText:
@@ -118,14 +132,18 @@ class Particle:
 
 class Game:
     def __init__(self):
-        self.state = "playing" # "playing" or "settings"
+        self.state = "playing" 
         self.score, self.clicks, self.pwr, self.cps = 0, 0, 1, 0
         self.p_cost, self.a_cost = 15, 50
         self.snd_on = True
         
+        # PRESTIGE SYSTEM
+        self.prestige_cores = 0
+        self.prestige_mult = 1.0 # Множитель (1.0 = x1)
+        
         # Settings
         self.fps_limit = 60
-        self.gfx_level = 2 # 0=Low, 1=Medium, 2=High
+        self.gfx_level = 2 
         
         self.combo = 1
         self.combo_timer = 0
@@ -169,23 +187,24 @@ class Game:
         for i in range(3, 0, -1):
             pygame.draw.circle(self.glow_surf_gold, (*NEON_GOLD, 15), (200, 200), 180 - i*10)
 
+        self.glow_surf_purple = pygame.Surface((400, 400), pygame.SRCALPHA)
+        for i in range(3, 0, -1):
+            pygame.draw.circle(self.glow_surf_purple, (*NEON_PURPLE, 15), (200, 200), 180 - i*10)
+
     def setup_ui(self):
         self.sc = BASE_H / 600.0
         sc = self.sc
         
-        # Top bar
         self.r_fps = pygame.Rect(int(12*sc), int(10*sc), int(60*sc), int(24*sc))
         self.r_snd = pygame.Rect(int(80*sc), int(10*sc), int(90*sc), int(24*sc))
         self.r_fs = pygame.Rect(BASE_W - int(160*sc), int(10*sc), int(110*sc), int(24*sc))
-        self.r_gear = pygame.Rect(BASE_W - int(40*sc), int(10*sc), int(28*sc), int(28*sc)) # Gear Icon
+        self.r_gear = pygame.Rect(BASE_W - int(40*sc), int(10*sc), int(28*sc), int(28*sc))
         
-        # Core
         bs = int(180 * sc)
         self.core_center = (BASE_W // 2, int(280 * sc))
         self.r_core = pygame.Rect(0, 0, bs, bs)
         self.r_core.center = self.core_center
         
-        # Bottom Panel
         pw, ph = int(400*sc), int(120*sc)
         px, py = (BASE_W - pw)//2, BASE_H - ph - int(20*sc)
         self.r_panel = pygame.Rect(px, py, pw, ph)
@@ -195,22 +214,22 @@ class Game:
         self.b_pwr = pygame.Rect(px + int(15*sc), by, bw, bh)
         self.b_aut = pygame.Rect(px + pw - bw - int(15*sc), by, bw, bh)
 
-        # Settings Menu UI
-        self.r_settings_bg = pygame.Rect(int(150*sc), int(100*sc), int(600*sc), int(400*sc))
+        # Кнопка Престижа (в самом низу по центру)
+        self.b_prestige = pygame.Rect((BASE_W - int(200*sc))//2, BASE_H - int(40*sc), int(200*sc), int(30*sc))
+
+        # Settings UI
+        self.r_settings_bg = pygame.Rect(int(150*sc), int(80*sc), int(600*sc), int(460*sc))
         
-        # Settings Buttons (FPS)
-        self.b_fps_30 = pygame.Rect(int(250*sc), int(200*sc), int(80*sc), int(40*sc))
-        self.b_fps_60 = pygame.Rect(int(350*sc), int(200*sc), int(80*sc), int(40*sc))
-        self.b_fps_120 = pygame.Rect(int(450*sc), int(200*sc), int(80*sc), int(40*sc))
-        self.b_fps_inf = pygame.Rect(int(550*sc), int(200*sc), int(80*sc), int(40*sc))
+        self.b_fps_30 = pygame.Rect(int(250*sc), int(180*sc), int(80*sc), int(40*sc))
+        self.b_fps_60 = pygame.Rect(int(350*sc), int(180*sc), int(80*sc), int(40*sc))
+        self.b_fps_120 = pygame.Rect(int(450*sc), int(180*sc), int(80*sc), int(40*sc))
+        self.b_fps_inf = pygame.Rect(int(550*sc), int(180*sc), int(80*sc), int(40*sc))
         
-        # Settings Buttons (Graphics)
-        self.b_gfx_low = pygame.Rect(int(250*sc), int(300*sc), int(110*sc), int(40*sc))
-        self.b_gfx_med = pygame.Rect(int(375*sc), int(300*sc), int(110*sc), int(40*sc))
-        self.b_gfx_high = pygame.Rect(int(500*sc), int(300*sc), int(110*sc), int(40*sc))
+        self.b_gfx_low = pygame.Rect(int(250*sc), int(280*sc), int(110*sc), int(40*sc))
+        self.b_gfx_med = pygame.Rect(int(375*sc), int(280*sc), int(110*sc), int(40*sc))
+        self.b_gfx_high = pygame.Rect(int(500*sc), int(280*sc), int(110*sc), int(40*sc))
         
-        # Close Settings
-        self.b_close = pygame.Rect(int(400*sc), int(420*sc), int(100*sc), int(40*sc))
+        self.b_close = pygame.Rect(int(400*sc), int(450*sc), int(100*sc), int(40*sc))
 
     def toggle_fullscreen(self):
         self.is_fullscreen = not self.is_fullscreen
@@ -219,33 +238,61 @@ class Game:
         else:
             self.screen = pygame.display.set_mode((BASE_W, BASE_H), pygame.RESIZABLE)
 
+    def get_prestige_gain(self):
+        # Формула: корень из (очки / 10000)
+        if self.score < 10000:
+            return 0
+        return int(math.sqrt(self.score / 10000))
+
+    def do_prestige(self):
+        cores_gain = self.get_prestige_gain()
+        if cores_gain > 0:
+            self.prestige_cores += cores_gain
+            self.prestige_mult = 1.0 + (self.prestige_cores * 0.5) # Каждое ядро +50%
+            
+            # СБРОС ПРОГРЕССА
+            self.score = 0
+            self.clicks = 0
+            self.pwr = 1
+            self.cps = 0
+            self.p_cost = 15
+            self.a_cost = 50
+            self.combo = 1.0
+            self.combo_timer = 0
+            
+            # Очистка экрана
+            self.particles.clear()
+            self.floating_texts.clear()
+            
+            if self.snd_on and snd_prestige: snd_prestige.play()
+            
+            self.floating_texts.append(FloatingText(BASE_W//2, 300, f"PRESTIGE! +{cores_gain} CORES", NEON_PURPLE, 32))
+
     def handle_click(self, mx, my):
         if self.state == "settings":
-            # FPS Buttons
             if self.b_fps_30.collidepoint(mx, my): self.fps_limit = 30
             elif self.b_fps_60.collidepoint(mx, my): self.fps_limit = 60
             elif self.b_fps_120.collidepoint(mx, my): self.fps_limit = 120
-            elif self.b_fps_inf.collidepoint(mx, my): self.fps_limit = 0 # 0 = unlimited
+            elif self.b_fps_inf.collidepoint(mx, my): self.fps_limit = 0
             
-            # Graphics Buttons
             elif self.b_gfx_low.collidepoint(mx, my): 
-                self.gfx_level = 0
-                self.create_bg() # Update bg
+                self.gfx_level = 0; self.create_bg()
             elif self.b_gfx_med.collidepoint(mx, my): 
-                self.gfx_level = 1
-                self.create_bg()
+                self.gfx_level = 1; self.create_bg()
             elif self.b_gfx_high.collidepoint(mx, my): 
-                self.gfx_level = 2
-                self.create_bg()
+                self.gfx_level = 2; self.create_bg()
                 
-            # Close
             elif self.b_close.collidepoint(mx, my):
                 self.state = "playing"
             return
 
-        # --- Playing State ---
         if self.r_gear.collidepoint(mx, my):
             self.state = "settings"
+            return
+
+        # Кнопка престижа
+        if self.b_prestige.collidepoint(mx, my):
+            self.do_prestige()
             return
 
         now = pygame.time.get_ticks()
@@ -259,16 +306,16 @@ class Game:
         
         if self.r_core.collidepoint(mx, my):
             self.core_pulse = 1.0
-            dmg = int(self.pwr * self.combo * self.buff_mult)
+            # Урон теперь умножается на престиж!
+            dmg = int(self.pwr * self.combo * self.buff_mult * self.prestige_mult)
             self.score += dmg
             self.clicks += 1
             
-            # Graphics: Only spawn particles if gfx > Low
             if self.gfx_level > 0 and len(self.particles) < (15 if self.gfx_level == 1 else 30):
                 for _ in range(4):
-                    self.particles.append(Particle(mx, my, NEON_CYAN))
+                    self.particles.append(Particle(mx, my, NEON_PURPLE if self.prestige_cores > 0 else NEON_CYAN))
                     
-            self.floating_texts.append(FloatingText(mx, my, f"+{fmt(dmg)}", NEON_CYAN, 24))
+            self.floating_texts.append(FloatingText(mx, my, f"+{fmt(dmg)}", NEON_PURPLE if self.prestige_cores > 0 else NEON_CYAN, 24))
                 
             if self.snd_on and snd_click_base:
                 pitch = min(2.0, 0.8 + (self.combo * 0.2))
@@ -302,7 +349,6 @@ class Game:
             self.toggle_fullscreen()
 
     def draw_gear(self, surf, rect):
-        # Draw a simple gear icon
         cx, cy = rect.center
         pygame.draw.circle(surf, TXT_MAIN, (cx, cy), rect.width // 2 - 4, 2)
         pygame.draw.circle(surf, TXT_MAIN, (cx, cy), rect.width // 4, 2)
@@ -313,29 +359,21 @@ class Game:
             pygame.draw.circle(surf, TXT_MAIN, (int(ex), int(ey)), 2)
 
     def draw_settings(self, mx, my):
-        # Dark overlay
         overlay = pygame.Surface((BASE_W, BASE_H))
         overlay.set_alpha(200)
         overlay.fill((0, 0, 0))
         self.canvas.blit(overlay, (0, 0))
         
-        # Menu panel
         pygame.draw.rect(self.canvas, CARD_BG, self.r_settings_bg, border_radius=12)
         pygame.draw.rect(self.canvas, CARD_BORDER, self.r_settings_bg, 2, border_radius=12)
         
-        # Title
         t = get_text("SETTINGS", 36, TXT_MAIN)
         self.canvas.blit(t, t.get_rect(center=(self.r_settings_bg.centerx, self.r_settings_bg.top + 40)))
         
-        # FPS Label
         fps_lbl = get_text("FPS LIMIT", 20, TXT_SUB)
         self.canvas.blit(fps_lbl, (self.b_fps_30.left, self.b_fps_30.top - 30))
         
-        # FPS Buttons
-        fps_btns = [
-            (self.b_fps_30, "30", 30), (self.b_fps_60, "60", 60), 
-            (self.b_fps_120, "120", 120), (self.b_fps_inf, "MAX", 0)
-        ]
+        fps_btns = [(self.b_fps_30, "30", 30), (self.b_fps_60, "60", 60), (self.b_fps_120, "120", 120), (self.b_fps_inf, "MAX", 0)]
         for r, txt, val in fps_btns:
             col = BTN_ACTIVE if self.fps_limit == val else CARD_BG
             pygame.draw.rect(self.canvas, col, r, border_radius=6)
@@ -343,22 +381,23 @@ class Game:
             t = get_text(txt, 18, TXT_MAIN)
             self.canvas.blit(t, t.get_rect(center=r.center))
 
-        # Graphics Label
         gfx_lbl = get_text("GRAPHICS", 20, TXT_SUB)
         self.canvas.blit(gfx_lbl, (self.b_gfx_low.left, self.b_gfx_low.top - 30))
         
-        # Graphics Buttons
-        gfx_btns = [
-            (self.b_gfx_low, "LOW", 0), (self.b_gfx_med, "MEDIUM", 1), (self.b_gfx_high, "HIGH", 2)
-        ]
+        gfx_btns = [(self.b_gfx_low, "LOW", 0), (self.b_gfx_med, "MEDIUM", 1), (self.b_gfx_high, "HIGH", 2)]
         for r, txt, val in gfx_btns:
             col = BTN_ACTIVE if self.gfx_level == val else CARD_BG
             pygame.draw.rect(self.canvas, col, r, border_radius=6)
             pygame.draw.rect(self.canvas, TXT_MAIN, r, 1, border_radius=6)
             t = get_text(txt, 16, TXT_MAIN)
             self.canvas.blit(t, t.get_rect(center=r.center))
+
+        # Информация о Престиже в настройках
+        p_txt = get_text(f"PRESTIGE CORES: {self.prestige_cores}", 18, NEON_PURPLE)
+        self.canvas.blit(p_txt, p_txt.get_rect(center=(self.r_settings_bg.centerx, self.r_settings_bg.bottom - 90)))
+        m_txt = get_text(f"INCOME MULTIPLIER: x{self.prestige_mult:.1f}", 18, NEON_PURPLE)
+        self.canvas.blit(m_txt, m_txt.get_rect(center=(self.r_settings_bg.centerx, self.r_settings_bg.bottom - 65)))
             
-        # Close Button
         pygame.draw.rect(self.canvas, NEON_PINK, self.b_close, border_radius=6)
         t = get_text("BACK", 20, TXT_MAIN)
         self.canvas.blit(t, t.get_rect(center=self.b_close.center))
@@ -380,7 +419,6 @@ class Game:
         rt = get_text(fs_text, 16, TXT_MAIN)
         self.canvas.blit(rt, rt.get_rect(center=self.r_fs.center))
         
-        # Gear Icon
         self.draw_gear(self.canvas, self.r_gear)
         
         # --- Game UI ---
@@ -404,18 +442,17 @@ class Game:
         draw_r = self.r_core.copy()
         draw_r.inflate_ip(pulse_size - self.r_core.width, pulse_size - self.r_core.height)
         
-        # GFX: Draw glow only if Medium or High
         if self.gfx_level > 0:
-            glow_img = self.glow_surf_gold if self.buff_timer > 0 else self.glow_surf
+            glow_img = self.glow_surf_gold if self.buff_timer > 0 else (self.glow_surf_purple if self.prestige_cores > 0 else self.glow_surf)
             self.canvas.blit(glow_img, glow_img.get_rect(center=self.core_center))
 
-        glow_col = NEON_GOLD if self.buff_timer > 0 else NEON_CYAN
+        main_col = NEON_GOLD if self.buff_timer > 0 else (NEON_PURPLE if self.prestige_cores > 0 else NEON_CYAN)
         pygame.draw.circle(self.canvas, CARD_BG, self.core_center, draw_r.width//2)
-        pygame.draw.circle(self.canvas, glow_col, self.core_center, draw_r.width//2, 4)
+        pygame.draw.circle(self.canvas, main_col, self.core_center, draw_r.width//2, 4)
         
-        f_img = get_text("F", 72, glow_col)
+        f_img = get_text("F", 72, main_col)
         self.canvas.blit(f_img, f_img.get_rect(center=self.core_center))
-        f_sub = get_text("+ " + fmt(self.pwr * self.combo * self.buff_mult), 20, TXT_SUB)
+        f_sub = get_text("+ " + fmt(self.pwr * self.combo * self.buff_mult * self.prestige_mult), 20, TXT_SUB)
         self.canvas.blit(f_sub, f_sub.get_rect(center=(self.core_center[0], self.core_center[1] + 60)))
 
         # Golden
@@ -447,13 +484,26 @@ class Game:
         self.canvas.blit(get_text(f"Clicks: {fmt(self.clicks)}", 16, TXT_SUB), (self.r_panel.left + 20, stats_y))
         self.canvas.blit(get_text(f"Auto: {fmt(self.cps)}/sec", 16, TXT_SUB), (self.r_panel.right - 120, stats_y))
 
+        # --- Prestige Button ---
+        gain = self.get_prestige_gain()
+        if gain > 0:
+            p_col = NEON_PURPLE
+            if self.b_prestige.collidepoint(mx, my): p_col = (220, 100, 255)
+            pygame.draw.rect(self.canvas, p_col, self.b_prestige, border_radius=8)
+            pt = get_text(f"PRESTIGE (+{gain} CORES)", 18, TXT_MAIN)
+            self.canvas.blit(pt, pt.get_rect(center=self.b_prestige.center))
+        else:
+            # Показываем, сколько осталось до престижа
+            need = 10000 - self.score
+            pt = get_text(f"PRESTIGE IN {fmt(need)}", 16, TXT_SUB)
+            self.canvas.blit(pt, pt.get_rect(center=self.b_prestige.center))
+
         # Effects
         for p in self.particles:
             p.draw(self.canvas)
         for ft in self.floating_texts:
             ft.draw(self.canvas)
 
-        # Overlay Settings Menu
         if self.state == "settings":
             self.draw_settings(mx, my)
 
@@ -499,7 +549,6 @@ class Game:
                 elif e.type == pygame.MOUSEBUTTONDOWN and e.button == 1:
                     self.handle_click(mx, my)
 
-            # Only update game logic if playing
             if self.state == "playing":
                 if self.combo_timer > 0:
                     self.combo_timer -= dt * 16.666
@@ -511,8 +560,9 @@ class Game:
                     if self.buff_timer <= 0:
                         self.buff_mult = 1
 
+                # Автоклик тоже получает бонус от престижа!
                 if self.cps > 0 and now - la >= 1000:
-                    self.score += self.cps
+                    self.score += int(self.cps * self.prestige_mult)
                     la = now
 
                 if not self.golden_active and now > self.next_golden:
@@ -533,7 +583,6 @@ class Game:
 
             self.draw_ui(int(clk.get_fps()), mx, my, dt)
             
-            # Apply FPS Limit (0 means no limit, tick() with no args runs as fast as possible)
             if self.fps_limit > 0:
                 clk.tick(self.fps_limit)
             else:

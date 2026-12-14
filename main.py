@@ -29,6 +29,8 @@ NEON_PURPLE = (180, 50, 255)
 BTN_BUY = (40, 200, 120)
 BTN_DISABLED = (50, 55, 70)
 BTN_ACTIVE = (80, 120, 200)
+HACK_GREEN = (50, 255, 100)
+HACK_RED = (200, 30, 30)
 
 # --- SAVE FILE PATH ---
 if getattr(sys, 'frozen', False):
@@ -153,6 +155,7 @@ def draw_aa_circle(surf, color, center, radius, width=0):
 class Game:
     def __init__(self):
         self.state = "playing" 
+        self.cheat_menu_open = False # Флаг для меню читов
         self.score, self.clicks, self.pwr, self.cps = 0, 0, 1, 0
         self.p_cost, self.a_cost = 15, 50
         self.snd_on = True
@@ -259,8 +262,11 @@ class Game:
         self.sc = BASE_H / 720.0
         sc = self.sc
         
+        # Верхняя панель (Добавлена кнопка читов)
         self.r_fps = pygame.Rect(int(15*sc), int(15*sc), int(80*sc), int(30*sc))
         self.r_snd = pygame.Rect(int(105*sc), int(15*sc), int(120*sc), int(30*sc))
+        self.r_cheat_btn = pygame.Rect(int(235*sc), int(15*sc), int(110*sc), int(30*sc))
+        
         self.r_fs = pygame.Rect(BASE_W - int(200*sc), int(15*sc), int(140*sc), int(30*sc))
         self.r_gear = pygame.Rect(BASE_W - int(50*sc), int(15*sc), int(32*sc), int(32*sc))
         
@@ -278,23 +284,28 @@ class Game:
         self.b_pwr = pygame.Rect(px + int(20*sc), by, bw, bh)
         self.b_aut = pygame.Rect(px + pw - bw - int(20*sc), by, bw, bh)
 
-        # Кнопка престижа поднята выше (было 490, стало 445)
         self.b_prestige = pygame.Rect((BASE_W - int(320*sc))//2, int(445*sc), int(320*sc), int(45*sc))
 
         # Настройки
         self.r_settings_bg = pygame.Rect(int(200*sc), int(100*sc), int(880*sc), int(520*sc))
-        
         self.b_fps_30 = pygame.Rect(int(350*sc), int(220*sc), int(100*sc), int(45*sc))
         self.b_fps_60 = pygame.Rect(int(470*sc), int(220*sc), int(100*sc), int(45*sc))
         self.b_fps_120 = pygame.Rect(int(590*sc), int(220*sc), int(100*sc), int(45*sc))
         self.b_fps_inf = pygame.Rect(int(710*sc), int(220*sc), int(100*sc), int(45*sc))
-        
         self.b_gfx_low = pygame.Rect(int(350*sc), int(340*sc), int(130*sc), int(45*sc))
         self.b_gfx_med = pygame.Rect(int(500*sc), int(340*sc), int(130*sc), int(45*sc))
         self.b_gfx_high = pygame.Rect(int(650*sc), int(340*sc), int(130*sc), int(45*sc))
-        
         self.b_reset = pygame.Rect(int(350*sc), int(530*sc), int(200*sc), int(45*sc))
         self.b_close = pygame.Rect(int(580*sc), int(530*sc), int(150*sc), int(45*sc))
+
+        # --- Меню ЧИТОВ ---
+        self.r_cheat_bg = pygame.Rect(int(340*sc), int(100*sc), int(600*sc), int(480*sc))
+        self.b_ch_score = pygame.Rect(int(380*sc), int(180*sc), int(520*sc), int(45*sc))
+        self.b_ch_free = pygame.Rect(int(380*sc), int(240*sc), int(520*sc), int(45*sc))
+        self.b_ch_mult = pygame.Rect(int(380*sc), int(300*sc), int(520*sc), int(45*sc))
+        self.b_ch_auto = pygame.Rect(int(380*sc), int(360*sc), int(520*sc), int(45*sc))
+        self.b_ch_cores = pygame.Rect(int(380*sc), int(420*sc), int(520*sc), int(45*sc))
+        self.b_ch_close = pygame.Rect(int(380*sc), int(500*sc), int(520*sc), int(45*sc))
 
     def toggle_fullscreen(self):
         self.is_fullscreen = not self.is_fullscreen
@@ -336,31 +347,52 @@ class Game:
             self.save_game()
 
     def handle_click(self, mx, my):
+        # Обработка меню ЧИТОВ
+        if self.cheat_menu_open:
+            if self.b_ch_close.collidepoint(mx, my):
+                self.cheat_menu_open = False
+            elif self.b_ch_score.collidepoint(mx, my):
+                self.score += 1000000
+                self.floating_texts.append(FloatingText(mx, my, "+1 000 000", HACK_GREEN, 36))
+            elif self.b_ch_free.collidepoint(mx, my):
+                self.p_cost = 0
+                self.a_cost = 0
+                self.floating_texts.append(FloatingText(mx, my, "UPGRADES FREE", HACK_GREEN, 36))
+            elif self.b_ch_mult.collidepoint(mx, my):
+                self.prestige_mult = 999.0
+                self.floating_texts.append(FloatingText(mx, my, "x999 MULT", HACK_GREEN, 36))
+            elif self.b_ch_auto.collidepoint(mx, my):
+                self.cps += 100
+                self.floating_texts.append(FloatingText(mx, my, "+100 AUTO/SEC", HACK_GREEN, 36))
+            elif self.b_ch_cores.collidepoint(mx, my):
+                self.prestige_cores += 10
+                self.prestige_mult = 1.0 + (self.prestige_cores * 1.5)
+                self.floating_texts.append(FloatingText(mx, my, "+10 CORES", HACK_GREEN, 36))
+            return # Блокируем клики по игре, пока открыто меню
+
         if self.state == "settings":
             if self.b_fps_30.collidepoint(mx, my): self.fps_limit = 30
             elif self.b_fps_60.collidepoint(mx, my): self.fps_limit = 60
             elif self.b_fps_120.collidepoint(mx, my): self.fps_limit = 120
             elif self.b_fps_inf.collidepoint(mx, my): self.fps_limit = 0
-            
-            elif self.b_gfx_low.collidepoint(mx, my): 
-                self.gfx_level = 0; self.create_bg()
-            elif self.b_gfx_med.collidepoint(mx, my): 
-                self.gfx_level = 1; self.create_bg()
-            elif self.b_gfx_high.collidepoint(mx, my): 
-                self.gfx_level = 2; self.create_bg()
-            
+            elif self.b_gfx_low.collidepoint(mx, my): self.gfx_level = 0; self.create_bg()
+            elif self.b_gfx_med.collidepoint(mx, my): self.gfx_level = 1; self.create_bg()
+            elif self.b_gfx_high.collidepoint(mx, my): self.gfx_level = 2; self.create_bg()
             elif self.b_reset.collidepoint(mx, my):
                 self.reset_progress()
                 self.state = "playing"
                 self.floating_texts.append(FloatingText(BASE_W//2, BASE_H//2, "PROGRESS RESET", NEON_PINK, 36))
                 if self.snd_on and snd_buy: snd_buy.play()
-
             elif self.b_close.collidepoint(mx, my):
                 self.state = "playing"
             return
 
         if self.r_gear.collidepoint(mx, my):
             self.state = "settings"
+            return
+            
+        if self.r_cheat_btn.collidepoint(mx, my):
+            self.cheat_menu_open = True
             return
 
         if self.b_prestige.collidepoint(mx, my):
@@ -470,13 +502,49 @@ class Game:
         m_txt = get_text(f"INCOME MULTIPLIER: x{self.prestige_mult:.1f}", 24, NEON_PURPLE)
         self.canvas.blit(m_txt, m_txt.get_rect(center=(self.r_settings_bg.centerx, int(465*sc))))
             
-        pygame.draw.rect(self.canvas, (180, 50, 50), self.b_reset, border_radius=8)
+        pygame.draw.rect(self.canvas, HACK_RED, self.b_reset, border_radius=8)
         t = get_text("RESET DATA", 20, TXT_MAIN)
         self.canvas.blit(t, t.get_rect(center=self.b_reset.center))
 
         pygame.draw.rect(self.canvas, NEON_PINK, self.b_close, border_radius=8)
         t = get_text("BACK", 24, TXT_MAIN)
         self.canvas.blit(t, t.get_rect(center=self.b_close.center))
+
+    def draw_cheat_menu(self, mx, my):
+        overlay = pygame.Surface((BASE_W, BASE_H))
+        overlay.set_alpha(230)
+        overlay.fill((0, 0, 0))
+        self.canvas.blit(overlay, (0, 0))
+        
+        pygame.draw.rect(self.canvas, (10, 15, 10), self.r_cheat_bg, border_radius=12)
+        pygame.draw.rect(self.canvas, HACK_GREEN, self.r_cheat_bg, 2, border_radius=12)
+        
+        t = get_text("MOD MENU [ADMIN]", 42, HACK_GREEN)
+        self.canvas.blit(t, t.get_rect(center=(self.r_cheat_bg.centerx, self.r_cheat_bg.top + 40)))
+
+        buttons = [
+            (self.b_ch_score, "+ 1 000 000 SCORE"),
+            (self.b_ch_free, "FREE UPGRADES (COST 0)"),
+            (self.b_ch_mult, "SET MULTIPLIER TO x999"),
+            (self.b_ch_auto, "+ 100 AUTO-CLICKS/SEC"),
+            (self.b_ch_cores, "+ 10 PRESTIGE CORES"),
+        ]
+
+        for r, txt in buttons:
+            hover = r.collidepoint(mx, my)
+            col = (30, 50, 30) if not hover else (50, 80, 50)
+            pygame.draw.rect(self.canvas, col, r, border_radius=6)
+            pygame.draw.rect(self.canvas, HACK_GREEN, r, 1, border_radius=6)
+            t = get_text(txt, 22, HACK_GREEN)
+            self.canvas.blit(t, t.get_rect(center=r.center))
+
+        # Кнопка закрытия (красная)
+        hover = self.b_ch_close.collidepoint(mx, my)
+        col = (100, 20, 20) if hover else (60, 10, 10)
+        pygame.draw.rect(self.canvas, col, self.b_ch_close, border_radius=6)
+        pygame.draw.rect(self.canvas, HACK_RED, self.b_ch_close, 2, border_radius=6)
+        t = get_text("CLOSE [X]", 24, TXT_MAIN)
+        self.canvas.blit(t, t.get_rect(center=self.b_ch_close.center))
 
     def draw_ui(self, fps, mx, my, dt):
         self.canvas.blit(self.bg_surface, (0, 0))
@@ -488,6 +556,11 @@ class Game:
         pygame.draw.rect(self.canvas, CARD_BG, self.r_snd, border_radius=8)
         st = get_text("SOUND: ON" if self.snd_on else "SOUND: OFF", 20, NEON_CYAN if self.snd_on else TXT_SUB)
         self.canvas.blit(st, st.get_rect(center=self.r_snd.center))
+
+        # Кнопка MOD MENU
+        hover_cheat = self.r_cheat_btn.collidepoint(mx, my)
+        pygame.draw.rect(self.canvas, HACK_RED if not hover_cheat else (255, 50, 50), self.r_cheat_btn, border_radius=8)
+        self.canvas.blit(get_text("MOD MENU", 18, TXT_MAIN), get_text("MOD MENU", 18, TXT_MAIN).get_rect(center=self.r_cheat_btn.center))
         
         pygame.draw.rect(self.canvas, CARD_BG, self.r_fs, border_radius=8)
         fs_text = "FULLSCREEN" if not self.is_fullscreen else "WINDOWED"
@@ -576,7 +649,6 @@ class Game:
             pt = get_text(f"NEXT PRESTIGE IN {fmt(need)}", 20, TXT_SUB)
             self.canvas.blit(pt, pt.get_rect(center=self.b_prestige.center))
 
-        # Цвет текста изменен на NEON_CYAN
         mult_txt = get_text(f"MULT: x{self.prestige_mult:.1f}", 18, NEON_CYAN)
         self.canvas.blit(mult_txt, mult_txt.get_rect(center=(self.b_prestige.centerx, self.b_prestige.bottom + 15)))
 
@@ -588,6 +660,8 @@ class Game:
 
         if self.state == "settings":
             self.draw_settings(mx, my)
+        elif self.cheat_menu_open:
+            self.draw_cheat_menu(mx, my)
 
         # Render
         screen_w, screen_h = self.screen.get_size()
@@ -642,7 +716,7 @@ class Game:
                 elif e.type == pygame.MOUSEBUTTONDOWN and e.button == 1:
                     self.handle_click(mx, my)
 
-            if self.state == "playing":
+            if self.state == "playing" and not self.cheat_menu_open:
                 if self.combo_timer > 0:
                     self.combo_timer -= dt * 16.666
                     if self.combo_timer <= 0:

@@ -225,8 +225,8 @@ class Game:
         self.b_pwr = pygame.Rect(px + int(20*sc), by, bw, bh)
         self.b_aut = pygame.Rect(px + pw - bw - int(20*sc), by, bw, bh)
 
-        # Кнопка Престижа (опущена чуть ниже, чтобы не мешать)
-        self.b_prestige = pygame.Rect((BASE_W - int(300*sc))//2, int(560*sc), int(300*sc), int(45*sc))
+        # Кнопка Престижа (теперь ровно между ядром и нижней панелью, не перекрывает текст)
+        self.b_prestige = pygame.Rect((BASE_W - int(320*sc))//2, int(490*sc), int(320*sc), int(45*sc))
 
         self.r_settings_bg = pygame.Rect(int(200*sc), int(100*sc), int(880*sc), int(520*sc))
         self.b_fps_30 = pygame.Rect(int(350*sc), int(220*sc), int(100*sc), int(45*sc))
@@ -246,13 +246,10 @@ class Game:
             self.screen = pygame.display.set_mode((BASE_W, BASE_H), pygame.RESIZABLE)
 
     def get_prestige_cost(self):
-        # Динамический порог: 10k * (ядра + 1)^2
         return int(10000 * ((self.prestige_cores + 1) ** 2))
 
     def get_prestige_gain(self):
-        # Считаем, сколько всего ядер полагается за текущий счет
         total_cores = int(math.sqrt(self.score / 10000))
-        # Отнимаем те, что уже есть
         return max(0, total_cores - self.prestige_cores)
 
     def do_prestige(self):
@@ -261,7 +258,6 @@ class Game:
             self.prestige_cores += gain
             self.prestige_mult = 1.0 + (self.prestige_cores * 1.5) 
             
-            # Стартовый капитал: 1000 очков за каждое ядро
             self.score = self.prestige_cores * 1000
             self.clicks = 0
             self.pwr = 1
@@ -275,8 +271,6 @@ class Game:
             self.floating_texts.clear()
             
             if self.snd_on and snd_prestige: snd_prestige.play()
-            
-            # Текст теперь появляется по центру экрана и красиво улетает вверх
             self.floating_texts.append(FloatingText(BASE_W//2, BASE_H//2, f"PRESTIGE! +{gain} CORES", NEON_PURPLE, 42, speed=1.5))
 
     def handle_click(self, mx, my):
@@ -493,20 +487,28 @@ class Game:
         self.canvas.blit(get_text(f"Clicks: {fmt(self.clicks)}", 20, TXT_SUB), (self.r_panel.left + 25, stats_y))
         self.canvas.blit(get_text(f"Auto: {fmt(self.cps)}/sec", 20, TXT_SUB), (self.r_panel.right - 160, stats_y))
 
-        # --- Prestige Button ---
+        # --- Prestige Button (Теперь ровно по центру между ядром и панелью) ---
         gain = self.get_prestige_gain()
+        
+        # Рисуем фон кнопки (подложку), чтобы текст всегда читался
+        pygame.draw.rect(self.canvas, CARD_BG, self.b_prestige, border_radius=8)
+        
         if gain > 0:
             p_col = NEON_PURPLE
             if self.b_prestige.collidepoint(mx, my): p_col = (220, 100, 255)
-            pygame.draw.rect(self.canvas, p_col, self.b_prestige, border_radius=10)
+            pygame.draw.rect(self.canvas, p_col, self.b_prestige, border_radius=8)
             pt = get_text(f"PRESTIGE (+{gain} CORES)", 24, TXT_MAIN)
             self.canvas.blit(pt, pt.get_rect(center=self.b_prestige.center))
         else:
-            # Показываем, сколько нужно до следующего ядра
+            # Если престиж недоступен, показываем сколько осталось
             next_target = 10000 * ((self.prestige_cores + 1) ** 2)
             need = next_target - self.score
             pt = get_text(f"NEXT PRESTIGE IN {fmt(need)}", 20, TXT_SUB)
             self.canvas.blit(pt, pt.get_rect(center=self.b_prestige.center))
+
+        # Показываем текущий множитель прямо под кнопкой
+        mult_txt = get_text(f"MULT: x{self.prestige_mult:.1f}", 18, NEON_PURPLE)
+        self.canvas.blit(mult_txt, mult_txt.get_rect(center=(self.b_prestige.centerx, self.b_prestige.bottom + 15)))
 
         # Effects
         for p in self.particles:

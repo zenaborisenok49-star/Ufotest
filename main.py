@@ -13,17 +13,16 @@ except Exception:
 # Цвета
 BG, CARD, BDR, TXT = (204, 132, 0), (245, 238, 220), (90, 55, 0), (40, 25, 0)
 BTN_ON, BTN_OFF = (235, 175, 45), (180, 160, 130)
-BTN_HOVER = (255, 200, 80) # Новый цвет для наведения
+BTN_HOVER = (255, 200, 80)
 
-# Базовое логическое разрешение (4:3)
+# Базовое логическое разрешение
 BASE_W, BASE_H = 800, 600
 
-# Кэш шрифтов и текста (ОПТИМИЗАЦИЯ)
+# Кэш шрифтов и текста
 _FONTS = {}
 _TEXT_CACHE = {}
 
 def F(size, bold=True, font_name=None):
-    """Кэширует шрифты"""
     key = (size, bold, font_name)
     if key not in _FONTS:
         font = pygame.font.Font(None, size) if not font_name else pygame.font.SysFont(font_name, size, bold=bold)
@@ -33,7 +32,6 @@ def F(size, bold=True, font_name=None):
     return _FONTS[key]
 
 def get_text(text, size, color, bold=True, font_name=None):
-    """Кэширует отрендеренный текст. Огромный буст FPS."""
     key = (text, size, color, bold, font_name)
     if key not in _TEXT_CACHE:
         _TEXT_CACHE[key] = F(size, bold, font_name).render(str(text), True, color)
@@ -60,7 +58,6 @@ def make_coin(size, k=1.0):
         pygame.draw.circle(surf, col, (c, c), int(s * rad))
         pygame.draw.circle(surf, BDR, (c, c), int(s * rad), max(2, s // 100))
     
-    # ОПТИМИЗАЦИЯ: используем встроенный шрифт вместо Arial
     font = pygame.font.Font(None, max(16, int(s * 0.35)))
     font.set_bold(True)
     
@@ -75,27 +72,25 @@ fmt = lambda n: f"{int(n):,}".replace(",", " ")
 
 class Game:
     def __init__(self):
-        self.ri, self.score, self.clicks, self.pwr, self.cps = 0, 0, 0, 1, 0
+        self.score, self.clicks, self.pwr, self.cps = 0, 0, 1, 0
         self.p_cost, self.a_cost, self.snd_on, self.press_t = 15, 50, True, 0
         self.snd = make_snd()
-        
-        self.res_list = [(640, 480, "640x480"), (800, 600, "800x600"), (1024, 768, "1024x768"), (1280, 960, "1280x960")]
+        self.is_fullscreen = False # Новая переменная для полноэкранного режима
         self.setup()
 
     def setup(self):
-        # Используем SCALED для идеального масштабирования под любое разрешение
-        flags = pygame.SCALED | pygame.RESIZABLE
-        self.scr = pygame.display.set_mode((BASE_W, BASE_H), flags)
+        # Настраиваем окно (по умолчанию 800x600)
+        self.update_screen()
         pygame.display.set_caption("F-Token Clicker 4:3 (Optimized)")
         
-        # Масштаб для UI (привязан к BASE_H)
         self.sc = BASE_H / 480.0
         sc = self.sc
         
-        # Инициализация прямоугольников
+        # UI Элементы
         self.r_fps = pygame.Rect(int(12*sc), int(10*sc), int(58*sc), int(24*sc))
         self.r_snd = pygame.Rect(int(76*sc), int(10*sc), int(64*sc), int(24*sc))
-        self.r_res = pygame.Rect(BASE_W - int(155*sc), int(10*sc), int(143*sc), int(24*sc))
+        # Кнопка теперь шире, так как текст "ЭКРАН: ПОЛНЫЙ" длиннее
+        self.r_fs = pygame.Rect(BASE_W - int(175*sc), int(10*sc), int(163*sc), int(24*sc)) 
         
         bs = int(210 * sc)
         self.r_coin = pygame.Rect((BASE_W - bs)//2, int(130*sc), bs, bs)
@@ -109,6 +104,15 @@ class Game:
         by = py + ph - bh - int(10*sc)
         self.b_pwr = pygame.Rect(px + int(10*sc), by, bw, bh)
         self.b_aut = pygame.Rect(px + pw - bw - int(10*sc), by, bw, bh)
+
+    def update_screen(self):
+        """Переключает режим экрана (Окно / Полный экран)"""
+        flags = pygame.SCALED
+        if self.is_fullscreen:
+            flags |= pygame.FULLSCREEN
+        
+        # SCALED сам подгонит картинку 800x600 под любой монитор без искажений (оставит черные полосы если надо)
+        self.scr = pygame.display.set_mode((BASE_W, BASE_H), flags)
 
     def lvl(self):
         l = 1 + self.clicks // 25
@@ -132,9 +136,11 @@ class Game:
         st = get_text("ЗВУК: ВКЛ" if self.snd_on else "ЗВУК: ВЫКЛ", int(14*sc), TXT)
         self.scr.blit(st, st.get_rect(center=self.r_snd.center))
         
-        self.box(self.r_res, CARD, hover=self.r_res.collidepoint(mx, my))
-        rt = get_text(self.res_list[self.ri][2], int(14*sc), TXT)
-        self.scr.blit(rt, rt.get_rect(center=self.r_res.center))
+        # Новая кнопка экрана
+        self.box(self.r_fs, CARD, hover=self.r_fs.collidepoint(mx, my))
+        fs_text = "ЭКРАН: ПОЛНЫЙ" if not self.is_fullscreen else "ЭКРАН: ОКНО"
+        rt = get_text(fs_text, int(14*sc), TXT)
+        self.scr.blit(rt, rt.get_rect(center=self.r_fs.center))
 
         # --- ОЧКИ И УРОВЕНЬ ---
         sc_t = get_text(fmt(self.score), int(32*sc), TXT)
@@ -190,15 +196,13 @@ class Game:
         
         while run:
             now = pygame.time.get_ticks()
-            mx, my = pygame.mouse.get_pos() # Получаем позицию мыши для ховер-эффектов
+            mx, my = pygame.mouse.get_pos()
             
             for e in pygame.event.get():
                 if e.type == pygame.QUIT:
                     run = False
                 elif e.type == pygame.MOUSEBUTTONDOWN and e.button == 1:
                     p = e.pos
-                    # Координаты клика нужно перевести в логические из-за SCALED
-                    # В pygame.SCALED позиция мыши возвращается уже в логических координатах, так что всё ок
                     if self.r_coin.collidepoint(p):
                         self.score += self.pwr * self.lvl()[1]
                         self.clicks += 1
@@ -206,10 +210,10 @@ class Game:
                         if self.snd_on and self.snd: self.snd.play()
                     elif self.r_snd.collidepoint(p):
                         self.snd_on = not self.snd_on
-                    elif self.r_res.collidepoint(p):
-                        self.ri = (self.ri + 1) % len(self.res_list)
-                        # Меняем размер окна
-                        self.scr = pygame.display.set_mode((self.res_list[self.ri][0], self.res_list[self.ri][1]), pygame.SCALED | pygame.RESIZABLE)
+                    elif self.r_fs.collidepoint(p):
+                        # Переключение полного экрана
+                        self.is_fullscreen = not self.is_fullscreen
+                        self.update_screen()
                     elif self.b_pwr.collidepoint(p) and self.score >= self.p_cost:
                         self.score -= self.p_cost
                         self.pwr += 1
@@ -224,7 +228,7 @@ class Game:
                 self.score += self.cps * self.lvl()[1]
                 la = now
 
-            # Отрисовка (теперь каждый кадр, но с кэшем это БЕЗУМНО быстро)
+            # Отрисовка
             self.draw(int(clk.get_fps()), mx, my)
             clk.tick(60) # Стабильные 60 FPS
 

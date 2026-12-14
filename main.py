@@ -1,678 +1,679 @@
-<!DOCTYPE html>
-<html lang="ru">
-<head>
-<meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>F-Token Clicker Deluxe</title>
-<style>
-  * {
-    box-sizing: border-box;
-    user-select: none;
-    -webkit-user-select: none;
-    -webkit-tap-highlight-color: transparent;
-    touch-action: manipulation;
-    margin: 0;
-    padding: 0;
-    font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
-  }
-
-  body {
-    background-color: #120b00;
-    display: flex;
-    justify-content: center;
-    align-items: center;
-    min-height: 100vh;
-    overflow: hidden;
-    padding: 10px;
-    background-image: radial-gradient(circle at center, #2a1a00 0%, #120b00 100%);
-  }
-
-  .game-screen {
-    width: 720px;
-    height: 1610px;
-    max-width: 98vw;
-    max-height: 96vh;
-    background: linear-gradient(180deg, #b86b00 0%, #d98200 50%, #995200 100%);
-    border-radius: 20px;
-    box-shadow: 0 0 40px rgba(0, 0, 0, 0.85), inset 0 0 30px rgba(255, 190, 0, 0.3);
-    display: flex;
-    flex-direction: column;
-    justify-content: space-between;
-    align-items: center;
-    padding: 14px 16px;
-    position: relative;
-    transition: width 0.3s cubic-bezier(0.25, 0.8, 0.25, 1), height 0.3s cubic-bezier(0.25, 0.8, 0.25, 1);
-    overflow: hidden;
-  }
-
-  .game-screen.level-up-flash {
-    animation: flashGreen 0.4s ease-out;
-  }
-
-  @keyframes flashGreen {
-    0% { box-shadow: inset 0 0 100px rgba(0, 255, 0, 0.8); }
-    100% { box-shadow: inset 0 0 30px rgba(255, 190, 0, 0.3); }
-  }
-
-  .dark-gold {
-    color: #3d2400;
-    text-shadow: 0 1px 1px rgba(255, 215, 0, 0.45);
-    font-weight: 900;
-  }
-
-  .top-bar {
-    width: 100%;
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-    gap: 6px;
-    z-index: 10;
-  }
-
-  .header-row {
-    width: 100%;
-    display: flex;
-    justify-content: space-between;
-    align-items: center;
-    gap: 6px;
-  }
-
-  .left-controls {
-    display: flex;
-    align-items: center;
-    gap: 6px;
-  }
-
-  #fps-counter {
-    font-size: 18px;
-    letter-spacing: 1px;
-    background: rgba(255, 225, 150, 0.35);
-    padding: 4px 10px;
-    border-radius: 8px;
-    border: 1px solid rgba(61, 36, 0, 0.3);
-    min-width: 55px;
-    text-align: center;
-    font-variant-numeric: tabular-nums;
-  }
-
-  #sound-btn, #res-select {
-    background: linear-gradient(180deg, #ffd24c 0%, #e09600 100%);
-    border: 2px solid #5c3700;
-    border-radius: 8px;
-    padding: 4px 8px;
-    font-size: 14px;
-    font-weight: 800;
-    color: #3d2400;
-    cursor: pointer;
-    transition: transform 0.1s, filter 0.1s;
-  }
-  
-  #sound-btn:active { transform: scale(0.9); }
-  #sound-btn:hover { filter: brightness(1.1); }
-
-  #score-display {
-    font-size: 48px;
-    line-height: 1;
-    margin-top: 2px;
-    transition: transform 0.1s cubic-bezier(0.175, 0.885, 0.32, 1.275);
-  }
-
-  .score-pop {
-    transform: scale(1.1);
-  }
-
-  .level-box {
-    width: 100%;
-    max-width: 440px;
-    display: flex;
-    flex-direction: column;
-    gap: 4px;
-  }
-
-  .level-header {
-    display: flex;
-    justify-content: space-between;
-    font-size: 13px;
-  }
-
-  .xp-track {
-    width: 100%;
-    height: 14px;
-    background: rgba(61, 36, 0, 0.45);
-    border-radius: 999px;
-    overflow: hidden;
-    border: 1px solid #4a2800;
-    box-shadow: inset 0 2px 4px rgba(0,0,0,0.5);
-  }
-
-  .xp-fill {
-    width: 0%;
-    height: 100%;
-    background: linear-gradient(90deg, #ffe666 0%, #fff7b2 100%);
-    transition: width 0.15s ease-out;
-    box-shadow: 0 0 10px rgba(255, 255, 0, 0.5);
-  }
-
-  .arena-4-3 {
-    width: 100%;
-    max-width: 520px;
-    aspect-ratio: 4 / 3;
-    max-height: 45%;
-    border: 2px solid rgba(61, 36, 0, 0.25);
-    border-radius: 18px;
-    background: rgba(255, 170, 0, 0.12);
-    display: flex;
-    justify-content: center;
-    align-items: center;
-    position: relative;
-    overflow: hidden;
-    margin: 6px 0;
-    box-shadow: inset 0 0 20px rgba(0,0,0,0.1);
-  }
-
-  .token-btn {
-    width: 60%;
-    height: 60%;
-    cursor: pointer;
-    transition: transform 0.08s cubic-bezier(0.25, 0.8, 0.25, 1);
-    filter: drop-shadow(0 15px 25px rgba(40, 20, 0, 0.6));
-    will-change: transform;
-  }
-
-  .token-btn:active, .token-btn.clicked {
-    transform: scale(0.85);
-  }
-
-  .particle {
-    position: absolute;
-    width: 8px;
-    height: 8px;
-    background: #ffcc00;
-    border-radius: 50%;
-    pointer-events: none;
-    opacity: 1;
-    transform: translate(0, 0) scale(1);
-    transition: transform 0.6s cubic-bezier(0.25, 0.46, 0.45, 0.94), opacity 0.6s ease-out;
-    box-shadow: 0 0 10px #ffcc00;
-    z-index: 5;
-  }
-
-  .bottom-panel {
-    width: 100%;
-    max-width: 520px;
-    background: rgba(255, 235, 190, 0.95);
-    border-radius: 16px;
-    padding: 12px;
-    display: flex;
-    flex-direction: column;
-    gap: 10px;
-    box-shadow: 0 8px 20px rgba(0, 0, 0, 0.3);
-    z-index: 10;
-  }
-
-  .stats-grid {
-    display: grid;
-    grid-template-columns: repeat(3, 1fr);
-    text-align: center;
-    gap: 4px;
-    background: rgba(61, 36, 0, 0.1);
-    padding: 6px;
-    border-radius: 10px;
-  }
-
-  .stat-label {
-    font-size: 11px;
-    opacity: 0.85;
-    text-transform: uppercase;
-  }
-
-  .stat-value {
-    font-size: 18px;
-    font-variant-numeric: tabular-nums;
-  }
-
-  .upgrades {
-    display: grid;
-    grid-template-columns: 1fr 1fr;
-    gap: 10px;
-  }
-
-  .upg-btn {
-    background: linear-gradient(180deg, #ffd24c 0%, #e09600 100%);
-    border: 2px solid #5c3700;
-    border-radius: 12px;
-    padding: 10px 6px;
-    cursor: pointer;
-    text-align: center;
-    transition: filter 0.1s, transform 0.1s;
-    box-shadow: 0 4px 0 #5c3700;
-  }
-
-  .upg-btn:hover:not(:disabled) {
-    filter: brightness(1.1);
-  }
-
-  .upg-btn:active:not(:disabled) {
-    transform: translateY(4px);
-    box-shadow: 0 0 0 #5c3700;
-  }
-
-  .upg-btn:disabled {
-    opacity: 0.5;
-    cursor: not-allowed;
-    filter: grayscale(0.5);
-    box-shadow: 0 4px 0 #3d2400;
-  }
-
-  .upg-title {
-    font-size: 14px;
-    display: block;
-    pointer-events: none;
-  }
-
-  .upg-cost {
-    font-size: 13px;
-    display: block;
-    margin-top: 4px;
-    pointer-events: none;
-    color: #6b4000;
-  }
-
-  .floating-num {
-    position: absolute;
-    pointer-events: none;
-    font-size: 28px;
-    font-weight: 900;
-    color: #fff3b0;
-    text-shadow: 0 2px 4px #3d2400, 0 0 10px rgba(255,255,0,0.5);
-    animation: floatUp 0.8s cubic-bezier(0.25, 0.46, 0.45, 0.94) forwards;
-    z-index: 20;
-  }
-
-  .floating-num.crit {
-    font-size: 36px;
-    color: #ff3300;
-    text-shadow: 0 2px 4px #000, 0 0 15px #ff3300;
-  }
-
-  @keyframes floatUp {
-    0% { opacity: 1; transform: translateY(0) scale(0.8); }
-    20% { transform: translateY(-20px) scale(1.2); }
-    100% { opacity: 0; transform: translateY(-90px) scale(1); }
-  }
-</style>
-</head>
-<body>
-
-<div class="game-screen" id="game-container">
-  <div class="top-bar">
-    <div class="header-row">
-      <div class="left-controls">
-        <div id="fps-counter" class="dark-gold">60</div>
-        <button id="sound-btn" title="Вкл/Выкл звук">🔊</button>
-      </div>
-      <select id="res-select" title="Выбор разрешения">
-        <option value="720x1610" selected>720 × 1610</option>
-        <option value="640x480">640 × 480 (4:3)</option>
-        <option value="800x600">800 × 600 (4:3)</option>
-        <option value="1024x768">1024 × 768 (4:3)</option>
-        <option value="1280x960">1280 × 960 (4:3)</option>
-        <option value="1920x1080">1920 × 1080 (Full HD)</option>
-      </select>
-    </div>
-
-    <div id="score-display" class="dark-gold">0</div>
-
-    <div class="level-box">
-      <div class="level-header">
-        <span class="dark-gold" id="level-label">Уровень 1 (x1)</span>
-        <span class="dark-gold" id="xp-label">0 / 25 кликов</span>
-      </div>
-      <div class="xp-track">
-        <div class="xp-fill" id="xp-fill"></div>
-      </div>
-    </div>
-  </div>
-
-  <div class="arena-4-3" id="arena">
-    <svg class="token-btn" id="coin" viewBox="0 0 200 200" preserveAspectRatio="xMidYMid meet">
-      <defs>
-        <radialGradient id="goldGrad" cx="40%" cy="35%" r="65%">
-          <stop offset="0%" stop-color="#fff48f"/>
-          <stop offset="45%" stop-color="#ffcc00"/>
-          <stop offset="85%" stop-color="#d47a00"/>
-          <stop offset="100%" stop-color="#8a4700"/>
-        </radialGradient>
-        <linearGradient id="rimGrad" x1="0%" y1="0%" x2="100%" y2="100%">
-          <stop offset="0%" stop-color="#ffe680"/>
-          <stop offset="50%" stop-color="#c97a00"/>
-          <stop offset="100%" stop-color="#703b00"/>
-        </linearGradient>
-      </defs>
-
-      <path d="M 100 18 A 82 82 0 1 1 32 145 L 48 135 A 63 63 0 1 0 100 37 Z" fill="url(#rimGrad)" stroke="#4a2800" stroke-width="2"/>
-      <path d="M 22 75 A 82 82 0 0 0 26 130 L 44 123 A 63 63 0 0 1 40 82 Z" fill="url(#rimGrad)" stroke="#4a2800" stroke-width="2"/>
-      <polygon points="40,152 55,142 66,156 50,166" fill="url(#rimGrad)" stroke="#4a2800" stroke-width="2"/>
-
-      <circle cx="100" cy="100" r="62" fill="#3d1e00"/>
-
-      <polygon points="52,52 75,65 65,75" fill="#fff2a6" stroke="#4a2800" stroke-width="1.5"/>
-      <polygon points="148,52 135,75 125,65" fill="#ffd24c" stroke="#4a2800" stroke-width="1.5"/>
-      <polygon points="148,148 125,135 135,125" fill="#b86b00" stroke="#4a2800" stroke-width="1.5"/>
-      <polygon points="52,148 65,125 75,135" fill="#ffd24c" stroke="#4a2800" stroke-width="1.5"/>
-
-      <polygon points="100,4 111,48 89,48" fill="url(#rimGrad)" stroke="#4a2800" stroke-width="2"/>
-      <polygon points="100,196 111,152 89,152" fill="url(#rimGrad)" stroke="#4a2800" stroke-width="2"/>
-      <polygon points="4,100 48,89 48,111" fill="url(#rimGrad)" stroke="#4a2800" stroke-width="2"/>
-      <polygon points="196,100 152,89 152,111" fill="url(#rimGrad)" stroke="#4a2800" stroke-width="2"/>
-
-      <circle cx="100" cy="100" r="54" fill="url(#rimGrad)" stroke="#4a2800" stroke-width="2.5"/>
-      <circle cx="100" cy="100" r="46" fill="url(#goldGrad)" stroke="#7a4200" stroke-width="2"/>
-
-      <ellipse cx="76" cy="76" rx="10" ry="7" transform="rotate(-35 76 76)" fill="#ffffff" opacity="0.75"/>
-
-      <path d="M 83 68 H 121 V 82 H 98 V 93 H 117 V 107 H 98 V 133 H 83 Z" fill="#ffffff" stroke="#b86b00" stroke-width="1.5"/>
-    </svg>
-  </div>
-
-  <div class="bottom-panel">
-    <div class="stats-grid">
-      <div>
-        <div class="stat-label dark-gold">Кликов</div>
-        <div class="stat-value dark-gold" id="total-clicks">0</div>
-      </div>
-      <div>
-        <div class="stat-label dark-gold">За клик</div>
-        <div class="stat-value dark-gold" id="click-power">+1</div>
-      </div>
-      <div>
-        <div class="stat-label dark-gold">Автоклик</div>
-        <div class="stat-value dark-gold" id="auto-cps">0 /с</div>
-      </div>
-    </div>
-
-    <div class="upgrades">
-      <button class="upg-btn" id="btn-power">
-        <span class="upg-title dark-gold">Сила +1</span>
-        <span class="upg-cost dark-gold" id="cost-power">Цена: 15</span>
-      </button>
-      <button class="upg-btn" id="btn-auto">
-        <span class="upg-title dark-gold">Авто +1/с</span>
-        <span class="upg-cost dark-gold" id="cost-auto">Цена: 50</span>
-      </button>
-    </div>
-  </div>
-</div>
-
-<script>
-  // --- Состояние игры ---
-  let score = 0;
-  let totalClicks = 0;
-  let clickPower = 1;
-  let autoCps = 0;
-  let level = 1;
-  let xp = 0;
-  let xpNeeded = 25;
-  let powerCost = 15;
-  let autoCost = 50;
-  let soundEnabled = true;
-  
-  // Для плавного автоклика
-  let lastTime = performance.now();
-  let autoClickAccumulator = 0;
-
-  // --- DOM Элементы ---
-  const container = document.getElementById('game-container');
-  const resSelect = document.getElementById('res-select');
-  const soundBtn = document.getElementById('sound-btn');
-  const scoreEl = document.getElementById('score-display');
-  const levelLabel = document.getElementById('level-label');
-  const xpLabel = document.getElementById('xp-label');
-  const xpFill = document.getElementById('xp-fill');
-  const clicksEl = document.getElementById('total-clicks');
-  const powerEl = document.getElementById('click-power');
-  const autoEl = document.getElementById('auto-cps');
-  const costPowerEl = document.getElementById('cost-power');
-  const costAutoEl = document.getElementById('cost-auto');
-  const btnPower = document.getElementById('btn-power');
-  const btnAuto = document.getElementById('btn-auto');
-  const coin = document.getElementById('coin');
-  const arena = document.getElementById('arena');
-  const fpsEl = document.getElementById('fps-counter');
-
-  // --- Аудио (Web Audio API) ---
-  let audioCtx = null;
-  function initAudio() {
-    if (!audioCtx) {
-      audioCtx = new (window.AudioContext || window.webkitAudioContext)();
-    }
-    if (audioCtx.state === 'suspended') audioCtx.resume();
-  }
-
-  function playSound(type) {
-    if (!soundEnabled) return;
-    initAudio();
-    const now = audioCtx.currentTime;
-    const osc = audioCtx.createOscillator();
-    const gain = audioCtx.createGain();
-
-    if (type === 'levelup') {
-      osc.type = 'triangle';
-      osc.frequency.setValueAtTime(440, now);
-      osc.frequency.exponentialRampToValueAtTime(880, now + 0.1);
-      osc.frequency.exponentialRampToValueAtTime(1200, now + 0.2);
-      gain.gain.setValueAtTime(0.3, now);
-      gain.gain.exponentialRampToValueAtTime(0.01, now + 0.3);
-      osc.connect(gain); gain.connect(audioCtx.destination);
-      osc.start(now); osc.stop(now + 0.3);
-    } else if (type === 'buy') {
-      osc.type = 'square';
-      osc.frequency.setValueAtTime(600, now);
-      osc.frequency.exponentialRampToValueAtTime(300, now + 0.1);
-      gain.gain.setValueAtTime(0.1, now);
-      gain.gain.exponentialRampToValueAtTime(0.01, now + 0.1);
-      osc.connect(gain); gain.connect(audioCtx.destination);
-      osc.start(now); osc.stop(now + 0.1);
-    } else {
-      osc.type = 'sine';
-      const baseFreq = 300 + Math.random() * 50;
-      osc.frequency.setValueAtTime(baseFreq, now);
-      osc.frequency.exponentialRampToValueAtTime(100, now + 0.05);
-      gain.gain.setValueAtTime(0.2, now);
-      gain.gain.exponentialRampToValueAtTime(0.01, now + 0.05);
-      osc.connect(gain); gain.connect(audioCtx.destination);
-      osc.start(now); osc.stop(now + 0.05);
-    }
-  }
-
-  // --- UI Обновление ---
-  let lastScoreStr = "";
-  function updateUI() {
-    const currentScore = Math.floor(score);
-    const scoreStr = currentScore.toLocaleString('ru-RU');
-    
-    if (scoreStr !== lastScoreStr) {
-      scoreEl.textContent = scoreStr;
-      lastScoreStr = scoreStr;
-      
-      // Анимация пульсации счета
-      scoreEl.classList.remove('score-pop');
-      void scoreEl.offsetWidth;
-      scoreEl.classList.add('score-pop');
-      setTimeout(() => scoreEl.classList.remove('score-pop'), 100);
-    }
-
-    const totalGain = clickPower * level;
-    levelLabel.textContent = `Уровень ${level} (x${level})`;
-    xpLabel.textContent = `${xp} / ${xpNeeded} кликов`;
-    xpFill.style.width = Math.min(100, (xp / xpNeeded) * 100) + '%';
-
-    clicksEl.textContent = totalClicks.toLocaleString('ru-RU');
-    powerEl.textContent = '+' + totalGain.toLocaleString('ru-RU');
-    autoEl.textContent = (autoCps * level).toLocaleString('ru-RU') + ' /с';
-    costPowerEl.textContent = 'Цена: ' + powerCost.toLocaleString('ru-RU');
-    costAutoEl.textContent = 'Цена: ' + autoCost.toLocaleString('ru-RU');
-
-    btnPower.disabled = currentScore < powerCost;
-    btnAuto.disabled = currentScore < autoCost;
-  }
-
-  // --- Визуальные эффекты ---
-  function spawnFloatingText(x, y, amount, isCrit = false) {
-    const el = document.createElement('div');
-    el.className = 'floating-num' + (isCrit ? ' crit' : '');
-    el.textContent = '+' + amount.toLocaleString('ru-RU');
-    
-    // Координаты относительно арены
-    const rect = arena.getBoundingClientRect();
-    const relX = x - rect.left;
-    const relY = y - rect.top;
-    
-    el.style.left = (relX - 20) + 'px';
-    el.style.top = (relY - 30) + 'px';
-    
-    arena.appendChild(el);
-    setTimeout(() => el.remove(), 800);
-  }
-
-  function spawnParticles(x, y) {
-    const rect = arena.getBoundingClientRect();
-    const relX = x - rect.left;
-    const relY = y - rect.top;
-    
-    for (let i = 0; i < 6; i++) {
-      const p = document.createElement('div');
-      p.className = 'particle';
-      p.style.left = relX + 'px';
-      p.style.top = relY + 'px';
-      
-      const angle = Math.random() * Math.PI * 2;
-      const distance = 40 + Math.random() * 60;
-      const tx = Math.cos(angle) * distance;
-      const ty = Math.sin(angle) * distance;
-      
-      p.style.transform = `translate(${tx}px, ${ty}px) scale(0)`;
-      
-      arena.appendChild(p);
-      
-      requestAnimationFrame(() => {
-        p.style.transform = `translate(${tx}px, ${ty}px) scale(1)`;
-        p.style.opacity = '0';
-      });
-      
-      setTimeout(() => p.remove(), 600);
-    }
-  }
-
-  // --- Игровая логика ---
-  function handleClick(e) {
-    initAudio(); // Разблокировка звука при первом клике
-    const gain = clickPower * level;
-    
-    // Шанс крита 10%
-    const isCrit = Math.random() < 0.1;
-    const finalGain = isCrit ? gain * 5 : gain;
-    
-    score += finalGain;
-    totalClicks += 1;
-    xp += 1;
-
-    let leveledUp = false;
-    if (xp >= xpNeeded) {
-      xp -= xpNeeded;
-      level += 1;
-      xpNeeded = Math.round(xpNeeded * 1.45);
-      leveledUp = true;
-      
-      container.classList.add('level-up-flash');
-      setTimeout(() => container.classList.remove('level-up-flash'), 400);
-    }
-
-    playSound(leveledUp ? 'levelup' : 'click');
-    spawnFloatingText(e.clientX, e.clientY, finalGain, isCrit);
-    spawnParticles(e.clientX, e.clientY);
-    
-    // Визуальный отклик кнопки
-    coin.classList.add('clicked');
-    setTimeout(() => coin.classList.remove('clicked'), 80);
-
-    updateUI();
-  }
-
-  coin.addEventListener('pointerdown', (e) => {
-    e.preventDefault();
-    handleClick(e);
-  });
-
-  btnPower.addEventListener('click', () => {
-    const currentScore = Math.floor(score);
-    if (currentScore >= powerCost) {
-      score -= powerCost;
-      clickPower += 1;
-      powerCost = Math.round(powerCost * 1.6);
-      playSound('buy');
-      updateUI();
-    }
-  });
-
-  btnAuto.addEventListener('click', () => {
-    const currentScore = Math.floor(score);
-    if (currentScore >= autoCost) {
-      score -= autoCost;
-      autoCps += 1;
-      autoCost = Math.round(autoCost * 1.7);
-      playSound('buy');
-      updateUI();
-    }
-  });
-
-  soundBtn.addEventListener('click', () => {
-    soundEnabled = !soundEnabled;
-    soundBtn.textContent = soundEnabled ? '🔊' : '🔇';
-    if (soundEnabled) playSound('buy');
-  });
-
-  resSelect.addEventListener('change', (e) => {
-    const [w, h] = e.target.value.split('x');
-    container.style.width = w + 'px';
-    container.style.height = h + 'px';
-  });
-
-  // --- Главный цикл (Game Loop) ---
-  let frames = 0;
-  let fpsLastTime = performance.now();
-
-  function gameLoop(now) {
-    // Delta time в секундах
-    const dt = (now - lastTime) / 1000;
-    lastTime = now;
-
-    // Плавный автоклик
-    if (autoCps > 0) {
-      autoClickAccumulator += (autoCps * level) * dt;
-      if (autoClickAccumulator >= 1) {
-        const gain = Math.floor(autoClickAccumulator);
-        score += gain;
-        autoClickAccumulator -= gain;
-        updateUI();
-      }
-    }
-
-    // Счетчик FPS
-    frames++;
-    if (now - fpsLastTime >= 500) {
-      const fps = Math.round((frames * 1000) / (now - fpsLastTime));
-      fpsEl.textContent = fps;
-      frames = 0;
-      fpsLastTime = now;
-    }
-
-    requestAnimationFrame(gameLoop);
-  }
-
-  // Инициализация
-  updateUI();
-  requestAnimationFrame(gameLoop);
-</script>
-</body>
-</html>
+import math
+import array
+import pygame
+import sys
+import random
+import json
+import os
+import pygame.gfxdraw
+
+pygame.init()
+try:
+    pygame.mixer.init(44100, -16, 1, 512)
+    SND_OK = True
+except Exception:
+    SND_OK = False
+
+# --- CONSTANTS ---
+BASE_W, BASE_H = 1280, 720
+BG_DARK = (12, 14, 20)
+CARD_BG = (24, 28, 40)
+CARD_BORDER = (60, 70, 90)
+TXT_MAIN = (240, 240, 255)
+TXT_SUB = (150, 160, 180)
+
+NEON_CYAN = (0, 255, 255)
+NEON_PINK = (255, 0, 128)
+NEON_GOLD = (255, 200, 50)
+NEON_PURPLE = (180, 50, 255)
+BTN_BUY = (40, 200, 120)
+BTN_DISABLED = (50, 55, 70)
+BTN_ACTIVE = (80, 120, 200)
+
+# --- SAVE FILE PATH ---
+if getattr(sys, 'frozen', False):
+    SAVE_FILE = os.path.join(os.path.dirname(sys.executable), "save.json")
+else:
+    SAVE_FILE = os.path.join(os.path.dirname(os.path.abspath(__file__)), "save.json")
+
+# --- OPTIMIZATION ---
+_FONTS = {}
+_TEXT_CACHE = {}
+
+def F(size, bold=True):
+    key = (size, bold)
+    if key not in _FONTS:
+        try:
+            font = pygame.font.SysFont("segoeui", size, bold=bold)
+        except:
+            font = pygame.font.Font(None, size)
+            font.set_bold(bold)
+        _FONTS[key] = font
+    return _FONTS[key]
+
+def get_text(text, size, color, bold=True):
+    key = (str(text), size, color, bold)
+    if key not in _TEXT_CACHE:
+        _TEXT_CACHE[key] = F(size, bold).render(str(text), True, color)
+    return _TEXT_CACHE[key]
+
+def fmt(n):
+    return f"{int(n):,}".replace(",", " ")
+
+# --- SOUNDS ---
+def make_click_sound(pitch=1.0):
+    if not SND_OK: return None
+    n = int(44100 * 0.05)
+    freq = 880 * pitch
+    buf = array.array("h")
+    for i in range(n):
+        t = i / 44100
+        val = math.sin(2 * math.pi * freq * t) * math.exp(-t * 40)
+        val += random.uniform(-0.2, 0.2) * math.exp(-t * 80)
+        buf.append(int(max(-1, min(1, val)) * 12000))
+    return pygame.mixer.Sound(buffer=buf)
+
+def make_buy_sound():
+    if not SND_OK: return None
+    n = int(44100 * 0.15)
+    buf = array.array("h")
+    for i in range(n):
+        t = i / 44100
+        val = math.sin(2 * math.pi * 440 * t) * math.exp(-t * 15)
+        val += math.sin(2 * math.pi * 660 * t) * math.exp(-t * 15)
+        buf.append(int(max(-1, min(1, val * 0.5)) * 15000))
+    return pygame.mixer.Sound(buffer=buf)
+
+def make_prestige_sound():
+    if not SND_OK: return None
+    n = int(44100 * 0.6)
+    buf = array.array("h")
+    for i in range(n):
+        t = i / 44100
+        freq = 440 + (t * 880)
+        val = math.sin(2 * math.pi * freq * t) * math.exp(-t * 4)
+        buf.append(int(max(-1, min(1, val)) * 15000))
+    return pygame.mixer.Sound(buffer=buf)
+
+snd_click_base = make_click_sound(1.0)
+snd_buy = make_buy_sound()
+snd_prestige = make_prestige_sound()
+
+# --- EFFECTS ---
+class FloatingText:
+    def __init__(self, x, y, text, color, size=24, speed=3.0):
+        self.x, self.y = x, y
+        self.text, self.color, self.size = text, color, size
+        self.speed = speed
+        self.life = 40.0
+
+    def update(self, dt):
+        self.y -= self.speed * dt
+        self.life -= dt
+
+    def draw(self, surf):
+        if self.life <= 0: return
+        img = get_text(self.text, self.size, self.color)
+        surf.blit(img, (int(self.x - img.get_width()//2), int(self.y)))
+
+class Particle:
+    def __init__(self, x, y, color):
+        self.x, self.y = x, y
+        ang = random.uniform(0, math.pi * 2)
+        spd = random.uniform(3, 8)
+        self.vx = math.cos(ang) * spd
+        self.vy = math.sin(ang) * spd
+        self.color = color
+        self.size = random.randint(2, 5)
+        self.life, self.max_life = 20.0, 20.0
+
+    def update(self, dt):
+        self.x += self.vx * dt
+        self.y += self.vy * dt
+        self.vx *= 0.92
+        self.vy *= 0.92
+        self.life -= dt
+
+    def draw(self, surf):
+        if self.life <= 0: return
+        pygame.draw.circle(surf, self.color, (int(self.x), int(self.y)), self.size)
+
+def draw_aa_circle(surf, color, center, radius, width=0):
+    try:
+        if width == 0:
+            pygame.gfxdraw.filled_circle(surf, center[0], center[1], radius, color)
+            pygame.gfxdraw.aacircle(surf, center[0], center[1], radius, color)
+        else:
+            for w in range(width):
+                pygame.gfxdraw.aacircle(surf, center[0], center[1], radius - w, color)
+    except:
+        pygame.draw.circle(surf, color, center, radius, width)
+
+
+class Game:
+    def __init__(self):
+        self.state = "playing" 
+        self.score, self.clicks, self.pwr, self.cps = 0, 0, 1, 0
+        self.p_cost, self.a_cost = 15, 50
+        self.snd_on = True
+        
+        self.prestige_cores = 0
+        self.prestige_mult = 1.0 
+        
+        self.fps_limit = 60
+        self.gfx_level = 2 
+        
+        self.combo = 1
+        self.combo_timer = 0
+        self.last_click_time = 0
+        
+        self.golden_active = False
+        self.golden_rect = pygame.Rect(0, 0, 0, 0)
+        self.golden_timer = 0
+        self.next_golden = pygame.time.get_ticks() + random.randint(15000, 30000)
+        self.buff_mult = 1
+        self.buff_timer = 0
+
+        self.floating_texts = []
+        self.particles = []
+        self.core_pulse = 0.0
+        
+        self.is_fullscreen = False
+        
+        info = pygame.display.Info()
+        init_w = min(BASE_W, info.current_w)
+        init_h = min(BASE_H, info.current_h)
+        self.screen = pygame.display.set_mode((init_w, init_h), pygame.RESIZABLE)
+        
+        pygame.display.set_caption("Neon Token Clicker HD")
+        self.canvas = pygame.Surface((BASE_W, BASE_H))
+        
+        self.load_game()
+        
+        self.setup_ui()
+        self.create_bg()
+        self.create_glow()
+
+        self.save_timer = pygame.time.get_ticks()
+
+    def save_game(self):
+        data = {
+            "score": self.score, "clicks": self.clicks, "pwr": self.pwr,
+            "cps": self.cps, "p_cost": self.p_cost, "a_cost": self.a_cost,
+            "prestige_cores": self.prestige_cores
+        }
+        try:
+            with open(SAVE_FILE, "w", encoding="utf-8") as f:
+                json.dump(data, f, indent=4)
+        except Exception as e:
+            print(f"Ошибка сохранения: {e}")
+
+    def load_game(self):
+        try:
+            with open(SAVE_FILE, "r", encoding="utf-8") as f:
+                data = json.load(f)
+                self.score = data.get("score", 0)
+                self.clicks = data.get("clicks", 0)
+                self.pwr = data.get("pwr", 1)
+                self.cps = data.get("cps", 0)
+                self.p_cost = data.get("p_cost", 15)
+                self.a_cost = data.get("a_cost", 50)
+                self.prestige_cores = data.get("prestige_cores", 0)
+                self.prestige_mult = 1.0 + self.prestige_cores
+        except FileNotFoundError:
+            pass
+        except Exception as e:
+            print(f"Ошибка загрузки: {e}")
+
+    def reset_progress(self):
+        self.score, self.clicks, self.pwr, self.cps = 0, 0, 1, 0
+        self.p_cost, self.a_cost = 15, 50
+        self.prestige_cores = 0
+        self.prestige_mult = 1.0
+        self.save_game()
+
+    def create_bg(self):
+        self.bg_surface = pygame.Surface((BASE_W, BASE_H))
+        self.bg_surface.fill(BG_DARK)
+        if self.gfx_level > 0:
+            for x in range(0, BASE_W, 50):
+                pygame.draw.line(self.bg_surface, (22, 26, 38), (x, 0), (x, BASE_H))
+            for y in range(0, BASE_H, 50):
+                pygame.draw.line(self.bg_surface, (22, 26, 38), (0, y), (BASE_W, y))
+
+    def create_glow(self):
+        gs = 500
+        self.glow_surf = pygame.Surface((gs, gs), pygame.SRCALPHA)
+        for i in range(4, 0, -1):
+            pygame.draw.circle(self.glow_surf, (*NEON_CYAN, 12), (gs//2, gs//2), (gs//2) - i*12)
+        
+        self.glow_surf_gold = pygame.Surface((gs, gs), pygame.SRCALPHA)
+        for i in range(4, 0, -1):
+            pygame.draw.circle(self.glow_surf_gold, (*NEON_GOLD, 12), (gs//2, gs//2), (gs//2) - i*12)
+
+        self.glow_surf_purple = pygame.Surface((gs, gs), pygame.SRCALPHA)
+        for i in range(4, 0, -1):
+            pygame.draw.circle(self.glow_surf_purple, (*NEON_PURPLE, 12), (gs//2, gs//2), (gs//2) - i*12)
+
+    def setup_ui(self):
+        self.sc = BASE_H / 720.0
+        sc = self.sc
+        
+        self.r_fps = pygame.Rect(int(15*sc), int(15*sc), int(80*sc), int(30*sc))
+        self.r_snd = pygame.Rect(int(105*sc), int(15*sc), int(120*sc), int(30*sc))
+        self.r_fs = pygame.Rect(BASE_W - int(200*sc), int(15*sc), int(140*sc), int(30*sc))
+        self.r_gear = pygame.Rect(BASE_W - int(50*sc), int(15*sc), int(32*sc), int(32*sc))
+        
+        bs = int(220 * sc)
+        self.core_center = (BASE_W // 2, int(330 * sc))
+        self.r_core = pygame.Rect(0, 0, bs, bs)
+        self.r_core.center = self.core_center
+        
+        pw, ph = int(500*sc), int(140*sc)
+        px, py = (BASE_W - pw)//2, BASE_H - ph - int(25*sc)
+        self.r_panel = pygame.Rect(px, py, pw, ph)
+        
+        bw, bh = (pw - int(50*sc))//2, int(55*sc)
+        by = py + ph - bh - int(20*sc)
+        self.b_pwr = pygame.Rect(px + int(20*sc), by, bw, bh)
+        self.b_aut = pygame.Rect(px + pw - bw - int(20*sc), by, bw, bh)
+
+        self.b_prestige = pygame.Rect((BASE_W - int(320*sc))//2, int(445*sc), int(320*sc), int(45*sc))
+
+        self.r_settings_bg = pygame.Rect(int(200*sc), int(100*sc), int(880*sc), int(520*sc))
+        self.b_fps_30 = pygame.Rect(int(350*sc), int(220*sc), int(100*sc), int(45*sc))
+        self.b_fps_60 = pygame.Rect(int(470*sc), int(220*sc), int(100*sc), int(45*sc))
+        self.b_fps_120 = pygame.Rect(int(590*sc), int(220*sc), int(100*sc), int(45*sc))
+        self.b_fps_inf = pygame.Rect(int(710*sc), int(220*sc), int(100*sc), int(45*sc))
+        
+        self.b_gfx_low = pygame.Rect(int(350*sc), int(340*sc), int(130*sc), int(45*sc))
+        self.b_gfx_med = pygame.Rect(int(500*sc), int(340*sc), int(130*sc), int(45*sc))
+        self.b_gfx_high = pygame.Rect(int(650*sc), int(340*sc), int(130*sc), int(45*sc))
+        
+        self.b_reset = pygame.Rect(int(350*sc), int(530*sc), int(200*sc), int(45*sc))
+        self.b_close = pygame.Rect(int(580*sc), int(530*sc), int(150*sc), int(45*sc))
+
+    def toggle_fullscreen(self):
+        self.is_fullscreen = not self.is_fullscreen
+        if self.is_fullscreen:
+            self.screen = pygame.display.set_mode((0, 0), pygame.FULLSCREEN)
+        else:
+            info = pygame.display.Info()
+            init_w = min(BASE_W, info.current_w)
+            init_h = min(BASE_H, info.current_h)
+            self.screen = pygame.display.set_mode((init_w, init_h), pygame.RESIZABLE)
+
+    def get_prestige_cost(self):
+        return int(10000 * ((self.prestige_cores + 1) ** 2))
+
+    def do_prestige(self):
+        cost = self.get_prestige_cost()
+        if self.score >= cost:
+            self.prestige_cores += 1
+            self.prestige_mult = 1.0 + self.prestige_cores
+            
+            # СБРОС БЕЗ СТАРТОВЫХ ОЧКОВ
+            self.score = 0
+            self.clicks = 0
+            self.pwr = 1
+            self.cps = 0
+            self.p_cost = 15
+            self.a_cost = 50
+            self.combo = 1.0
+            self.combo_timer = 0
+            self.buff_mult = 1
+            self.buff_timer = 0
+            self.golden_active = False
+            
+            self.particles.clear()
+            self.floating_texts.clear()
+            
+            if self.snd_on and snd_prestige: snd_prestige.play()
+            self.floating_texts.append(FloatingText(BASE_W//2, BASE_H//2, f"PRESTIGE! x{self.prestige_mult:.0f} MULT", NEON_PURPLE, 42, speed=1.5))
+            self.save_game()
+
+    def handle_click(self, mx, my):
+        if self.state == "settings":
+            if self.b_fps_30.collidepoint(mx, my): self.fps_limit = 30
+            elif self.b_fps_60.collidepoint(mx, my): self.fps_limit = 60
+            elif self.b_fps_120.collidepoint(mx, my): self.fps_limit = 120
+            elif self.b_fps_inf.collidepoint(mx, my): self.fps_limit = 0
+            
+            elif self.b_gfx_low.collidepoint(mx, my): 
+                self.gfx_level = 0; self.create_bg()
+            elif self.b_gfx_med.collidepoint(mx, my): 
+                self.gfx_level = 1; self.create_bg()
+            elif self.b_gfx_high.collidepoint(mx, my): 
+                self.gfx_level = 2; self.create_bg()
+            
+            elif self.b_reset.collidepoint(mx, my):
+                self.reset_progress()
+                self.state = "playing"
+                self.floating_texts.append(FloatingText(BASE_W//2, BASE_H//2, "PROGRESS RESET", NEON_PINK, 36))
+                if self.snd_on and snd_buy: snd_buy.play()
+
+            elif self.b_close.collidepoint(mx, my):
+                self.state = "playing"
+            return
+
+        if self.r_gear.collidepoint(mx, my):
+            self.state = "settings"
+            return
+
+        if self.b_prestige.collidepoint(mx, my):
+            self.do_prestige()
+            return
+
+        now = pygame.time.get_ticks()
+        
+        if now - self.last_click_time < 600:
+            self.combo = min(self.combo + 0.1, 5.0)
+        else:
+            self.combo = 1.0
+        self.combo_timer = 1200
+        self.last_click_time = now
+        
+        if self.r_core.collidepoint(mx, my):
+            self.core_pulse = 1.0
+            dmg = int(self.pwr * self.combo * self.buff_mult * self.prestige_mult)
+            self.score += dmg
+            self.clicks += 1
+            
+            if self.gfx_level > 0 and len(self.particles) < (20 if self.gfx_level == 1 else 40):
+                for _ in range(6):
+                    self.particles.append(Particle(mx, my, NEON_PURPLE if self.prestige_cores > 0 else NEON_CYAN))
+                    
+            self.floating_texts.append(FloatingText(mx, my, f"+{fmt(dmg)}", NEON_PURPLE if self.prestige_cores > 0 else NEON_CYAN, 28))
+                
+            if self.snd_on and snd_click_base:
+                pitch = min(2.0, 0.8 + (self.combo * 0.2))
+                make_click_sound(pitch).play()
+                
+        elif self.golden_active and self.golden_rect.collidepoint(mx, my):
+            self.golden_active = False
+            self.buff_mult = 7
+            self.buff_timer = 10000
+            self.floating_texts.append(FloatingText(mx, my, "x7 BONUS!", NEON_GOLD, 36))
+            if self.gfx_level > 0 and len(self.particles) < 40:
+                for _ in range(20):
+                    self.particles.append(Particle(mx, my, NEON_GOLD))
+            if self.snd_on and snd_buy: snd_buy.play()
+
+        elif self.b_pwr.collidepoint(mx, my) and self.score >= self.p_cost:
+            self.score -= self.p_cost
+            self.pwr += 1
+            self.p_cost = int(self.p_cost * 1.35)
+            if self.snd_on and snd_buy: snd_buy.play()
+
+        elif self.b_aut.collidepoint(mx, my) and self.score >= self.a_cost:
+            self.score -= self.a_cost
+            self.cps += 1
+            self.a_cost = int(self.a_cost * 1.4)
+            if self.snd_on and snd_buy: snd_buy.play()
+            
+        elif self.r_snd.collidepoint(mx, my):
+            self.snd_on = not self.snd_on
+        elif self.r_fs.collidepoint(mx, my):
+            self.toggle_fullscreen()
+
+    def draw_gear(self, surf, rect):
+        cx, cy = rect.center
+        r = rect.width // 2 - 6
+        draw_aa_circle(surf, TXT_MAIN, (cx, cy), r, 3)
+        draw_aa_circle(surf, TXT_MAIN, (cx, cy), r//2, 3)
+        for i in range(8):
+            ang = i * (math.pi / 4)
+            ex = cx + math.cos(ang) * (r + 2)
+            ey = cy + math.sin(ang) * (r + 2)
+            draw_aa_circle(surf, TXT_MAIN, (int(ex), int(ey)), 4)
+
+    def draw_settings(self, mx, my):
+        sc = self.sc
+        overlay = pygame.Surface((BASE_W, BASE_H))
+        overlay.set_alpha(220)
+        overlay.fill((5, 5, 8))
+        self.canvas.blit(overlay, (0, 0))
+        
+        pygame.draw.rect(self.canvas, CARD_BG, self.r_settings_bg, border_radius=16)
+        pygame.draw.rect(self.canvas, CARD_BORDER, self.r_settings_bg, 2, border_radius=16)
+        
+        t = get_text("SETTINGS", 48, TXT_MAIN)
+        self.canvas.blit(t, t.get_rect(center=(self.r_settings_bg.centerx, self.r_settings_bg.top + 50)))
+        
+        fps_lbl = get_text("FPS LIMIT", 24, TXT_SUB)
+        self.canvas.blit(fps_lbl, (self.b_fps_30.left, self.b_fps_30.top - 35))
+        
+        fps_btns = [(self.b_fps_30, "30", 30), (self.b_fps_60, "60", 60), (self.b_fps_120, "120", 120), (self.b_fps_inf, "MAX", 0)]
+        for r, txt, val in fps_btns:
+            col = BTN_ACTIVE if self.fps_limit == val else CARD_BG
+            pygame.draw.rect(self.canvas, col, r, border_radius=8)
+            pygame.draw.rect(self.canvas, TXT_MAIN, r, 2, border_radius=8)
+            t = get_text(txt, 22, TXT_MAIN)
+            self.canvas.blit(t, t.get_rect(center=r.center))
+
+        gfx_lbl = get_text("GRAPHICS", 24, TXT_SUB)
+        self.canvas.blit(gfx_lbl, (self.b_gfx_low.left, self.b_gfx_low.top - 35))
+        
+        gfx_btns = [(self.b_gfx_low, "LOW", 0), (self.b_gfx_med, "MEDIUM", 1), (self.b_gfx_high, "HIGH", 2)]
+        for r, txt, val in gfx_btns:
+            col = BTN_ACTIVE if self.gfx_level == val else CARD_BG
+            pygame.draw.rect(self.canvas, col, r, border_radius=8)
+            pygame.draw.rect(self.canvas, TXT_MAIN, r, 2, border_radius=8)
+            t = get_text(txt, 20, TXT_MAIN)
+            self.canvas.blit(t, t.get_rect(center=r.center))
+
+        p_txt = get_text(f"PRESTIGE CORES: {self.prestige_cores}", 24, NEON_PURPLE)
+        self.canvas.blit(p_txt, p_txt.get_rect(center=(self.r_settings_bg.centerx, int(430*sc))))
+        m_txt = get_text(f"INCOME MULTIPLIER: x{self.prestige_mult:.1f}", 24, NEON_PURPLE)
+        self.canvas.blit(m_txt, m_txt.get_rect(center=(self.r_settings_bg.centerx, int(465*sc))))
+            
+        pygame.draw.rect(self.canvas, (180, 50, 50), self.b_reset, border_radius=8)
+        t = get_text("RESET DATA", 20, TXT_MAIN)
+        self.canvas.blit(t, t.get_rect(center=self.b_reset.center))
+
+        pygame.draw.rect(self.canvas, NEON_PINK, self.b_close, border_radius=8)
+        t = get_text("BACK", 24, TXT_MAIN)
+        self.canvas.blit(t, t.get_rect(center=self.b_close.center))
+
+    def draw_ui(self, fps, mx, my, dt):
+        self.canvas.blit(self.bg_surface, (0, 0))
+        
+        # --- Top Bar ---
+        pygame.draw.rect(self.canvas, CARD_BG, self.r_fps, border_radius=8)
+        self.canvas.blit(get_text(fps, 22, TXT_SUB), get_text(fps, 22, TXT_SUB).get_rect(center=self.r_fps.center))
+        
+        pygame.draw.rect(self.canvas, CARD_BG, self.r_snd, border_radius=8)
+        st = get_text("SOUND: ON" if self.snd_on else "SOUND: OFF", 20, NEON_CYAN if self.snd_on else TXT_SUB)
+        self.canvas.blit(st, st.get_rect(center=self.r_snd.center))
+        
+        pygame.draw.rect(self.canvas, CARD_BG, self.r_fs, border_radius=8)
+        fs_text = "FULLSCREEN" if not self.is_fullscreen else "WINDOWED"
+        rt = get_text(fs_text, 20, TXT_MAIN)
+        self.canvas.blit(rt, rt.get_rect(center=self.r_fs.center))
+        
+        self.draw_gear(self.canvas, self.r_gear)
+        
+        # --- Game UI ---
+        sc_t = get_text(fmt(self.score), 64, TXT_MAIN)
+        self.canvas.blit(sc_t, sc_t.get_rect(center=(BASE_W//2, int(80*self.sc))))
+        
+        if self.combo > 1.0:
+            c_col = NEON_PINK if self.combo > 3.0 else NEON_CYAN
+            c_txt = get_text(f"COMBO x{self.combo:.1f}", 32, c_col)
+            self.canvas.blit(c_txt, c_txt.get_rect(center=(BASE_W//2, int(140*self.sc))))
+        
+        if self.buff_timer > 0:
+            b_txt = get_text(f"BONUS x{self.buff_mult} ({self.buff_timer//1000}s)", 28, NEON_GOLD)
+            self.canvas.blit(b_txt, b_txt.get_rect(center=(BASE_W//2, int(180*self.sc))))
+
+        # Core
+        if self.core_pulse > 0:
+            self.core_pulse = max(0.0, self.core_pulse - 0.1 * dt)
+        
+        pulse_size = int(220 * self.sc * (1 + self.core_pulse * 0.05))
+        draw_r = self.r_core.copy()
+        draw_r.inflate_ip(pulse_size - self.r_core.width, pulse_size - self.r_core.height)
+        
+        if self.gfx_level > 0:
+            glow_img = self.glow_surf_gold if self.buff_timer > 0 else (self.glow_surf_purple if self.prestige_cores > 0 else self.glow_surf)
+            self.canvas.blit(glow_img, glow_img.get_rect(center=self.core_center))
+
+        main_col = NEON_GOLD if self.buff_timer > 0 else (NEON_PURPLE if self.prestige_cores > 0 else NEON_CYAN)
+        
+        draw_aa_circle(self.canvas, CARD_BG, self.core_center, draw_r.width//2, 0)
+        draw_aa_circle(self.canvas, main_col, self.core_center, draw_r.width//2, 5)
+        
+        f_img = get_text("F", 90, main_col)
+        self.canvas.blit(f_img, f_img.get_rect(center=self.core_center))
+        f_sub = get_text("+ " + fmt(self.pwr * self.combo * self.buff_mult * self.prestige_mult), 24, TXT_SUB)
+        self.canvas.blit(f_sub, f_sub.get_rect(center=(self.core_center[0], self.core_center[1] + 70)))
+
+        # Golden
+        if self.golden_active:
+            draw_aa_circle(self.canvas, NEON_GOLD, self.golden_rect.center, 25, 0)
+            draw_aa_circle(self.canvas, (255, 255, 255), self.golden_rect.center, 12, 0)
+
+        # Bottom Panel
+        pygame.draw.rect(self.canvas, CARD_BG, self.r_panel, border_radius=12)
+        pygame.draw.rect(self.canvas, CARD_BORDER, self.r_panel, 2, border_radius=12)
+        
+        p_ok = self.score >= self.p_cost
+        p_col = BTN_BUY if p_ok else BTN_DISABLED
+        if self.b_pwr.collidepoint(mx, my) and p_ok: p_col = (60, 255, 150)
+        pygame.draw.rect(self.canvas, p_col, self.b_pwr, border_radius=10)
+        
+        a_ok = self.score >= self.a_cost
+        a_col = BTN_BUY if a_ok else BTN_DISABLED
+        if self.b_aut.collidepoint(mx, my) and a_ok: a_col = (60, 255, 150)
+        pygame.draw.rect(self.canvas, a_col, self.b_aut, border_radius=10)
+
+        self.canvas.blit(get_text("UPGRADE CLICK", 22, TXT_MAIN), get_text("UPGRADE CLICK", 22, TXT_MAIN).get_rect(center=(self.b_pwr.centerx, self.b_pwr.top + 18)))
+        self.canvas.blit(get_text(f"Cost: {fmt(self.p_cost)}", 20, BG_DARK), get_text(f"Cost: {fmt(self.p_cost)}", 20, BG_DARK).get_rect(center=(self.b_pwr.centerx, self.b_pwr.top + 40)))
+
+        self.canvas.blit(get_text("AUTO-CLICKER", 22, TXT_MAIN), get_text("AUTO-CLICKER", 22, TXT_MAIN).get_rect(center=(self.b_aut.centerx, self.b_aut.top + 18)))
+        self.canvas.blit(get_text(f"Cost: {fmt(self.a_cost)}", 20, BG_DARK), get_text(f"Cost: {fmt(self.a_cost)}", 20, BG_DARK).get_rect(center=(self.b_aut.centerx, self.b_aut.top + 40)))
+
+        stats_y = self.r_panel.top + 18
+        self.canvas.blit(get_text(f"Clicks: {fmt(self.clicks)}", 20, TXT_SUB), (self.r_panel.left + 25, stats_y))
+        self.canvas.blit(get_text(f"Auto: {fmt(self.cps)}/sec", 20, TXT_SUB), (self.r_panel.right - 160, stats_y))
+
+        # Prestige Button
+        cost = self.get_prestige_cost()
+        pygame.draw.rect(self.canvas, CARD_BG, self.b_prestige, border_radius=8)
+        
+        if self.score >= cost:
+            p_col = NEON_PURPLE
+            if self.b_prestige.collidepoint(mx, my): p_col = (220, 100, 255)
+            pygame.draw.rect(self.canvas, p_col, self.b_prestige, border_radius=8)
+            pt = get_text(f"PRESTIGE (+1 CORE) x{self.prestige_mult:.0f}", 22, TXT_MAIN)
+            self.canvas.blit(pt, pt.get_rect(center=self.b_prestige.center))
+        else:
+            need = cost - self.score
+            pt = get_text(f"NEXT PRESTIGE IN {fmt(need)}", 20, TXT_SUB)
+            self.canvas.blit(pt, pt.get_rect(center=self.b_prestige.center))
+
+        mult_txt = get_text(f"MULT: x{self.prestige_mult:.1f}", 18, NEON_CYAN)
+        self.canvas.blit(mult_txt, mult_txt.get_rect(center=(self.b_prestige.centerx, self.b_prestige.bottom + 15)))
+
+        # Effects
+        for p in self.particles:
+            p.draw(self.canvas)
+        for ft in self.floating_texts:
+            ft.draw(self.canvas)
+
+        if self.state == "settings":
+            self.draw_settings(mx, my)
+
+        # Render
+        screen_w, screen_h = self.screen.get_size()
+        if screen_w == BASE_W and screen_h == BASE_H:
+            self.screen.blit(self.canvas, (0, 0))
+        else:
+            scale = min(screen_w / BASE_W, screen_h / BASE_H)
+            new_w, new_h = int(BASE_W * scale), int(BASE_H * scale)
+            
+            if self.gfx_level > 0:
+                scaled_canvas = pygame.transform.smoothscale(self.canvas, (new_w, new_h))
+            else:
+                scaled_canvas = pygame.transform.scale(self.canvas, (new_w, new_h))
+                
+            self.screen.fill((0, 0, 0))
+            offset_x = (screen_w - new_w) // 2
+            offset_y = (screen_h - new_h) // 2
+            self.screen.blit(scaled_canvas, (offset_x, offset_y))
+            
+        pygame.display.flip()
+
+    def run(self):
+        clk = pygame.time.Clock()
+        la = pygame.time.get_ticks()
+        last_time = pygame.time.get_ticks()
+        
+        while True:
+            now = pygame.time.get_ticks()
+            dt = (now - last_time) / 16.666
+            last_time = now
+            
+            if now - self.save_timer > 10000:
+                self.save_game()
+                self.save_timer = now
+
+            raw_mx, raw_my = pygame.mouse.get_pos()
+            screen_w, screen_h = self.screen.get_size()
+            scale = min(screen_w / BASE_W, screen_h / BASE_H)
+            new_w, new_h = int(BASE_W * scale), int(BASE_H * scale)
+            off_x, off_y = (screen_w - new_w) // 2, (screen_h - new_h) // 2
+            mx = int((raw_mx - off_x) / scale) if scale > 0 else 0
+            my = int((raw_my - off_y) / scale) if scale > 0 else 0
+
+            for e in pygame.event.get():
+                if e.type == pygame.QUIT:
+                    self.save_game()
+                    pygame.quit()
+                    sys.exit()
+                elif e.type == pygame.VIDEORESIZE:
+                    if not self.is_fullscreen:
+                        self.screen = pygame.display.set_mode((e.w, e.h), pygame.RESIZABLE)
+                elif e.type == pygame.MOUSEBUTTONDOWN and e.button == 1:
+                    self.handle_click(mx, my)
+
+            if self.state == "playing":
+                if self.combo_timer > 0:
+                    self.combo_timer -= dt * 16.666
+                    if self.combo_timer <= 0:
+                        self.combo = 1.0
+                        
+                if self.buff_timer > 0:
+                    self.buff_timer -= dt * 16.666
+                    if self.buff_timer <= 0:
+                        self.buff_mult = 1
+
+                if self.cps > 0 and now - la >= 1000:
+                    self.score += int(self.cps * self.prestige_mult)
+                    la = now
+
+                if not self.golden_active and now > self.next_golden:
+                    self.golden_active = True
+                    self.golden_timer = 6000
+                    self.golden_rect = pygame.Rect(random.randint(100, BASE_W-100), random.randint(200, BASE_H-200), 40, 40)
+                
+                if self.golden_active:
+                    self.golden_timer -= dt * 16.666
+                    if self.golden_timer <= 0:
+                        self.golden_active = False
+                        self.next_golden = now + random.randint(15000, 30000)
+
+            for p in self.particles: p.update(dt)
+            self.particles = [p for p in self.particles if p.life > 0]
+            for ft in self.floating_texts: ft.update(dt)
+            self.floating_texts = [ft for ft in self.floating_texts if ft.life > 0]
+
+            self.draw_ui(int(clk.get_fps()), mx, my, dt)
+            
+            if self.fps_limit > 0:
+                clk.tick(self.fps_limit)
+            else:
+                clk.tick()
+
+if __name__ == "__main__":
+    Game().run()

@@ -15,7 +15,6 @@ except Exception:
     SND_OK = False
 
 # --- CONSTANTS ---
-BASE_W, BASE_H = 1280, 720
 BG_DARK = (12, 14, 20)
 CARD_BG = (24, 28, 40)
 CARD_BORDER = (60, 70, 90)
@@ -181,20 +180,23 @@ class Game:
         self.is_fullscreen = False
 
         info = pygame.display.Info()
-        init_w = min(BASE_W, info.current_w)
-        init_h = min(BASE_H, info.current_h)
+        init_w = info.current_w if info.current_w > 0 else 1280
+        init_h = info.current_h if info.current_h > 0 else 720
         self.screen = pygame.display.set_mode((init_w, init_h), pygame.RESIZABLE)
 
-        pygame.display.set_caption("Neon Token Clicker HD")
-        self.canvas = pygame.Surface((BASE_W, BASE_H))
-
+        pygame.display.set_caption("Neon Token Clicker")
         self.load_game()
+        self.rebuild_for_screen()
+        self.save_timer = pygame.time.get_ticks()
 
+    def rebuild_for_screen(self):
+        sw, sh = self.screen.get_size()
+        self.logical_h = 720
+        self.logical_w = max(640, int(self.logical_h * sw / max(1, sh)))
+        self.canvas = pygame.Surface((self.logical_w, self.logical_h))
         self.setup_ui()
         self.create_bg()
         self.create_glow()
-
-        self.save_timer = pygame.time.get_ticks()
 
     def save_game(self):
         data = {
@@ -233,13 +235,14 @@ class Game:
         self.save_game()
 
     def create_bg(self):
-        self.bg_surface = pygame.Surface((BASE_W, BASE_H))
+        W, H = self.logical_w, self.logical_h
+        self.bg_surface = pygame.Surface((W, H))
         self.bg_surface.fill(BG_DARK)
         if self.gfx_level > 0:
-            for x in range(0, BASE_W, 50):
-                pygame.draw.line(self.bg_surface, (22, 26, 38), (x, 0), (x, BASE_H))
-            for y in range(0, BASE_H, 50):
-                pygame.draw.line(self.bg_surface, (22, 26, 38), (0, y), (BASE_W, y))
+            for x in range(0, W, 50):
+                pygame.draw.line(self.bg_surface, (22, 26, 38), (x, 0), (x, H))
+            for y in range(0, H, 50):
+                pygame.draw.line(self.bg_surface, (22, 26, 38), (0, y), (W, y))
 
     def create_glow(self):
         gs = 500
@@ -256,21 +259,23 @@ class Game:
             pygame.draw.circle(self.glow_surf_purple, (*NEON_PURPLE, 12), (gs // 2, gs // 2), (gs // 2) - i * 12)
 
     def setup_ui(self):
-        self.sc = BASE_H / 720.0
+        W, H = self.logical_w, self.logical_h
+        self.W, self.H = W, H
+        self.sc = H / 720.0
         sc = self.sc
 
         self.r_fps = pygame.Rect(int(15 * sc), int(15 * sc), int(80 * sc), int(30 * sc))
         self.r_snd = pygame.Rect(int(105 * sc), int(15 * sc), int(120 * sc), int(30 * sc))
-        self.r_fs = pygame.Rect(BASE_W - int(200 * sc), int(15 * sc), int(140 * sc), int(30 * sc))
-        self.r_gear = pygame.Rect(BASE_W - int(50 * sc), int(15 * sc), int(32 * sc), int(32 * sc))
+        self.r_fs = pygame.Rect(W - int(200 * sc), int(15 * sc), int(140 * sc), int(30 * sc))
+        self.r_gear = pygame.Rect(W - int(50 * sc), int(15 * sc), int(32 * sc), int(32 * sc))
 
         bs = int(220 * sc)
-        self.core_center = (BASE_W // 2, int(330 * sc))
+        self.core_center = (W // 2, int(330 * sc))
         self.r_core = pygame.Rect(0, 0, bs, bs)
         self.r_core.center = self.core_center
 
         pw, ph = int(500 * sc), int(140 * sc)
-        px, py = (BASE_W - pw) // 2, BASE_H - ph - int(25 * sc)
+        px, py = (W - pw) // 2, H - ph - int(25 * sc)
         self.r_panel = pygame.Rect(px, py, pw, ph)
 
         bw, bh = (pw - int(50 * sc)) // 2, int(55 * sc)
@@ -278,18 +283,21 @@ class Game:
         self.b_pwr = pygame.Rect(px + int(20 * sc), by, bw, bh)
         self.b_aut = pygame.Rect(px + pw - bw - int(20 * sc), by, bw, bh)
 
-        self.b_prestige = pygame.Rect((BASE_W - int(320 * sc)) // 2, int(445 * sc), int(320 * sc), int(45 * sc))
+        self.b_prestige = pygame.Rect((W - int(320 * sc)) // 2, int(445 * sc), int(320 * sc), int(45 * sc))
 
-        self.r_settings_bg = pygame.Rect(int(200 * sc), int(100 * sc), int(880 * sc), int(520 * sc))
-        self.b_fps_30 = pygame.Rect(int(350 * sc), int(220 * sc), int(100 * sc), int(45 * sc))
-        self.b_fps_60 = pygame.Rect(int(470 * sc), int(220 * sc), int(100 * sc), int(45 * sc))
-        self.b_fps_120 = pygame.Rect(int(590 * sc), int(220 * sc), int(100 * sc), int(45 * sc))
-        self.b_fps_inf = pygame.Rect(int(710 * sc), int(220 * sc), int(100 * sc), int(45 * sc))
-        self.b_gfx_low = pygame.Rect(int(350 * sc), int(340 * sc), int(130 * sc), int(45 * sc))
-        self.b_gfx_med = pygame.Rect(int(500 * sc), int(340 * sc), int(130 * sc), int(45 * sc))
-        self.b_gfx_high = pygame.Rect(int(650 * sc), int(340 * sc), int(130 * sc), int(45 * sc))
-        self.b_reset = pygame.Rect(int(350 * sc), int(530 * sc), int(200 * sc), int(45 * sc))
-        self.b_close = pygame.Rect(int(580 * sc), int(530 * sc), int(150 * sc), int(45 * sc))
+        self.r_settings_bg = pygame.Rect((W - int(880 * sc)) // 2, int(100 * sc), int(880 * sc), int(520 * sc))
+        sx = self.r_settings_bg.left
+        self.b_fps_30 = pygame.Rect(sx + int(150 * sc), int(220 * sc), int(100 * sc), int(45 * sc))
+        self.b_fps_60 = pygame.Rect(sx + int(270 * sc), int(220 * sc), int(100 * sc), int(45 * sc))
+        self.b_fps_120 = pygame.Rect(sx + int(390 * sc), int(220 * sc), int(100 * sc), int(45 * sc))
+        self.b_fps_inf = pygame.Rect(sx + int(510 * sc), int(220 * sc), int(100 * sc), int(45 * sc))
+
+        self.b_gfx_low = pygame.Rect(sx + int(150 * sc), int(340 * sc), int(130 * sc), int(45 * sc))
+        self.b_gfx_med = pygame.Rect(sx + int(300 * sc), int(340 * sc), int(130 * sc), int(45 * sc))
+        self.b_gfx_high = pygame.Rect(sx + int(450 * sc), int(340 * sc), int(130 * sc), int(45 * sc))
+
+        self.b_reset = pygame.Rect(sx + int(150 * sc), int(530 * sc), int(200 * sc), int(45 * sc))
+        self.b_close = pygame.Rect(sx + int(380 * sc), int(530 * sc), int(150 * sc), int(45 * sc))
 
     def toggle_fullscreen(self):
         self.is_fullscreen = not self.is_fullscreen
@@ -297,9 +305,10 @@ class Game:
             self.screen = pygame.display.set_mode((0, 0), pygame.FULLSCREEN)
         else:
             info = pygame.display.Info()
-            init_w = min(BASE_W, info.current_w)
-            init_h = min(BASE_H, info.current_h)
+            init_w = info.current_w if info.current_w > 0 else 1280
+            init_h = info.current_h if info.current_h > 0 else 720
             self.screen = pygame.display.set_mode((init_w, init_h), pygame.RESIZABLE)
+        self.rebuild_for_screen()
 
     def get_prestige_cost(self):
         return int(10000 * ((self.prestige_cores + 1) ** 2))
@@ -328,17 +337,21 @@ class Game:
 
             if self.snd_on and snd_prestige:
                 snd_prestige.play()
-            self.floating_texts.append(FloatingText(BASE_W // 2, BASE_H // 2, f"PRESTIGE! +{gain} CORES", NEON_PURPLE, 42, speed=1.5))
+            self.floating_texts.append(FloatingText(self.W // 2, self.H // 2, f"PRESTIGE! +{gain} CORES", NEON_PURPLE, 42, speed=1.5))
             self.save_game()
 
     def spawn_golden(self):
-        """Желтый бонус спавнится только слева или справа от ядра."""
         sc = self.sc
         size = int(45 * sc)
+        cx = self.core_center[0]
+        min_dist = int(250 * sc)
+        left_max = max(int(70 * sc), cx - min_dist)
+        right_min = min(self.W - int(70 * sc), cx + min_dist)
+
         if random.choice([True, False]):
-            gx = random.randint(int(70 * sc), int(370 * sc))
+            gx = random.randint(int(70 * sc), max(int(75 * sc), left_max))
         else:
-            gx = random.randint(int(BASE_W - 370 * sc), int(BASE_W - 70 * sc))
+            gx = random.randint(min(self.W - int(75 * sc), right_min), self.W - int(70 * sc))
         gy = random.randint(int(130 * sc), int(470 * sc))
         self.golden_rect = pygame.Rect(gx, gy, size, size)
 
@@ -360,7 +373,7 @@ class Game:
             elif self.b_reset.collidepoint(mx, my):
                 self.reset_progress()
                 self.state = "playing"
-                self.floating_texts.append(FloatingText(BASE_W // 2, BASE_H // 2, "PROGRESS RESET", NEON_PINK, 36))
+                self.floating_texts.append(FloatingText(self.W // 2, self.H // 2, "PROGRESS RESET", NEON_PINK, 36))
                 if self.snd_on and snd_buy:
                     snd_buy.play()
             elif self.b_close.collidepoint(mx, my):
@@ -375,7 +388,6 @@ class Game:
             self.do_prestige()
             return
 
-        # Приоритет: сначала проверяем клик по золотому бонусу, потом по ядру
         if self.golden_active and self.golden_rect.collidepoint(mx, my):
             self.golden_active = False
             self.buff_mult = 7
@@ -444,7 +456,7 @@ class Game:
 
     def draw_settings(self, mx, my):
         sc = self.sc
-        overlay = pygame.Surface((BASE_W, BASE_H))
+        overlay = pygame.Surface((self.W, self.H))
         overlay.set_alpha(220)
         overlay.fill((5, 5, 8))
         self.canvas.blit(overlay, (0, 0))
@@ -508,16 +520,16 @@ class Game:
         self.draw_gear(self.canvas, self.r_gear)
 
         sc_t = get_text(fmt(self.score), 64, TXT_MAIN)
-        self.canvas.blit(sc_t, sc_t.get_rect(center=(BASE_W // 2, int(80 * self.sc))))
+        self.canvas.blit(sc_t, sc_t.get_rect(center=(self.W // 2, int(80 * self.sc))))
 
         if self.combo > 1.0:
             c_col = NEON_PINK if self.combo > 3.0 else NEON_CYAN
             c_txt = get_text(f"COMBO x{self.combo:.2f}", 32, c_col)
-            self.canvas.blit(c_txt, c_txt.get_rect(center=(BASE_W // 2, int(140 * self.sc))))
+            self.canvas.blit(c_txt, c_txt.get_rect(center=(self.W // 2, int(140 * self.sc))))
 
         if self.buff_timer > 0:
             b_txt = get_text(f"BONUS x{self.buff_mult} ({self.buff_timer // 1000}s)", 28, NEON_GOLD)
-            self.canvas.blit(b_txt, b_txt.get_rect(center=(BASE_W // 2, int(180 * self.sc))))
+            self.canvas.blit(b_txt, b_txt.get_rect(center=(self.W // 2, int(180 * self.sc))))
 
         if self.core_pulse > 0:
             self.core_pulse = max(0.0, self.core_pulse - 0.1 * dt)
@@ -597,23 +609,15 @@ class Game:
         if self.state == "settings":
             self.draw_settings(mx, my)
 
-        # --- Масштабирование с сохранением пропорций 16:9 ---
-        screen_w, screen_h = self.screen.get_size()
-        if screen_w == BASE_W and screen_h == BASE_H:
+        sw, sh = self.screen.get_size()
+        if (sw, sh) == (self.W, self.H):
             self.screen.blit(self.canvas, (0, 0))
         else:
-            scale = min(screen_w / BASE_W, screen_h / BASE_H)
-            new_w, new_h = int(BASE_W * scale), int(BASE_H * scale)
-
             if self.gfx_level > 0:
-                scaled_canvas = pygame.transform.smoothscale(self.canvas, (new_w, new_h))
+                scaled = pygame.transform.smoothscale(self.canvas, (sw, sh))
             else:
-                scaled_canvas = pygame.transform.scale(self.canvas, (new_w, new_h))
-
-            self.screen.fill((0, 0, 0))
-            offset_x = (screen_w - new_w) // 2
-            offset_y = (screen_h - new_h) // 2
-            self.screen.blit(scaled_canvas, (offset_x, offset_y))
+                scaled = pygame.transform.scale(self.canvas, (sw, sh))
+            self.screen.blit(scaled, (0, 0))
 
         pygame.display.flip()
 
@@ -632,12 +636,9 @@ class Game:
                 self.save_timer = now
 
             raw_mx, raw_my = pygame.mouse.get_pos()
-            screen_w, screen_h = self.screen.get_size()
-            scale = min(screen_w / BASE_W, screen_h / BASE_H)
-            new_w, new_h = int(BASE_W * scale), int(BASE_H * scale)
-            off_x, off_y = (screen_w - new_w) // 2, (screen_h - new_h) // 2
-            mx = int((raw_mx - off_x) / scale) if scale > 0 else 0
-            my = int((raw_my - off_y) / scale) if scale > 0 else 0
+            sw, sh = self.screen.get_size()
+            mx = int(raw_mx * self.W / max(1, sw))
+            my = int(raw_my * self.H / max(1, sh))
 
             for e in pygame.event.get():
                 if e.type == pygame.QUIT:
@@ -647,6 +648,7 @@ class Game:
                 elif e.type == pygame.VIDEORESIZE:
                     if not self.is_fullscreen:
                         self.screen = pygame.display.set_mode((e.w, e.h), pygame.RESIZABLE)
+                        self.rebuild_for_screen()
                 elif e.type == pygame.MOUSEBUTTONDOWN and e.button == 1:
                     self.handle_click(mx, my)
 

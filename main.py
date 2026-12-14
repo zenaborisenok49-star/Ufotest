@@ -182,8 +182,8 @@ class Game:
         self.is_fullscreen = False
 
         info = pygame.display.Info()
-        init_w = min(1280, info.current_w)
-        init_h = min(720, info.current_h)
+        init_w = min(1280, info.current_w) if info.current_w > 0 else 1280
+        init_h = min(720, info.current_h) if info.current_h > 0 else 720
         self.screen = pygame.display.set_mode((init_w, init_h), pygame.RESIZABLE)
         pygame.display.set_caption("Neon Token Clicker HD")
 
@@ -202,7 +202,7 @@ class Game:
             self.vw = max(200, screen_w)
         else:
             self.vh = 720
-            self.vw = int(720 * screen_w / screen_h)
+            self.vw = int(720 * screen_w / max(1, screen_h))
 
         self.sc = self.vh / 720.0
         self.canvas = pygame.Surface((self.vw, self.vh))
@@ -328,12 +328,12 @@ class Game:
     def toggle_fullscreen(self):
         self.is_fullscreen = not self.is_fullscreen
         if self.is_fullscreen:
-            info = pygame.display.Info()
-            self.screen = pygame.display.set_mode((info.current_w, info.current_h), pygame.FULLSCREEN)
+            # (0, 0) — берём реальное разрешение дисплея, без сжатия в угол
+            self.screen = pygame.display.set_mode((0, 0), pygame.FULLSCREEN)
         else:
             info = pygame.display.Info()
-            init_w = min(1280, info.current_w)
-            init_h = min(720, info.current_h)
+            init_w = min(1280, info.current_w) if info.current_w > 0 else 1280
+            init_h = min(720, info.current_h) if info.current_h > 0 else 720
             self.screen = pygame.display.set_mode((init_w, init_h), pygame.RESIZABLE)
         self.update_resolution()
 

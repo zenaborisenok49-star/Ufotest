@@ -278,9 +278,10 @@ class Game:
         self.b_pwr = pygame.Rect(px + int(20*sc), by, bw, bh)
         self.b_aut = pygame.Rect(px + pw - bw - int(20*sc), by, bw, bh)
 
-        self.b_prestige = pygame.Rect((BASE_W - int(320*sc))//2, int(490*sc), int(320*sc), int(45*sc))
+        # Кнопка престижа поднята выше (было 490, стало 445)
+        self.b_prestige = pygame.Rect((BASE_W - int(320*sc))//2, int(445*sc), int(320*sc), int(45*sc))
 
-        # Настройки (Поправлены координаты)
+        # Настройки
         self.r_settings_bg = pygame.Rect(int(200*sc), int(100*sc), int(880*sc), int(520*sc))
         
         self.b_fps_30 = pygame.Rect(int(350*sc), int(220*sc), int(100*sc), int(45*sc))
@@ -292,7 +293,6 @@ class Game:
         self.b_gfx_med = pygame.Rect(int(500*sc), int(340*sc), int(130*sc), int(45*sc))
         self.b_gfx_high = pygame.Rect(int(650*sc), int(340*sc), int(130*sc), int(45*sc))
         
-        # Кнопки сдвинуты вниз панели
         self.b_reset = pygame.Rect(int(350*sc), int(530*sc), int(200*sc), int(45*sc))
         self.b_close = pygame.Rect(int(580*sc), int(530*sc), int(150*sc), int(45*sc))
 
@@ -465,13 +465,11 @@ class Game:
             t = get_text(txt, 20, TXT_MAIN)
             self.canvas.blit(t, t.get_rect(center=r.center))
 
-        # Текст престижа (поднят выше, чтобы не мешать кнопкам)
         p_txt = get_text(f"PRESTIGE CORES: {self.prestige_cores}", 24, NEON_PURPLE)
         self.canvas.blit(p_txt, p_txt.get_rect(center=(self.r_settings_bg.centerx, int(430*sc))))
         m_txt = get_text(f"INCOME MULTIPLIER: x{self.prestige_mult:.1f}", 24, NEON_PURPLE)
         self.canvas.blit(m_txt, m_txt.get_rect(center=(self.r_settings_bg.centerx, int(465*sc))))
             
-        # Кнопки в самом низу
         pygame.draw.rect(self.canvas, (180, 50, 50), self.b_reset, border_radius=8)
         t = get_text("RESET DATA", 20, TXT_MAIN)
         self.canvas.blit(t, t.get_rect(center=self.b_reset.center))
@@ -578,7 +576,8 @@ class Game:
             pt = get_text(f"NEXT PRESTIGE IN {fmt(need)}", 20, TXT_SUB)
             self.canvas.blit(pt, pt.get_rect(center=self.b_prestige.center))
 
-        mult_txt = get_text(f"MULT: x{self.prestige_mult:.1f}", 18, NEON_PURPLE)
+        # Цвет текста изменен на NEON_CYAN
+        mult_txt = get_text(f"MULT: x{self.prestige_mult:.1f}", 18, NEON_CYAN)
         self.canvas.blit(mult_txt, mult_txt.get_rect(center=(self.b_prestige.centerx, self.b_prestige.bottom + 15)))
 
         # Effects

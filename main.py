@@ -3,6 +3,8 @@ import array
 import pygame
 import sys
 import random
+import json
+import os
 import pygame.gfxdraw
 
 pygame.init()
@@ -27,6 +29,12 @@ NEON_PURPLE = (180, 50, 255)
 BTN_BUY = (40, 200, 120)
 BTN_DISABLED = (50, 55, 70)
 BTN_ACTIVE = (80, 120, 200)
+
+# --- SAVE FILE PATH ---
+if getattr(sys, 'frozen', False):
+    SAVE_FILE = os.path.join(os.path.dirname(sys.executable), "save.json")
+else:
+    SAVE_FILE = os.path.join(os.path.dirname(os.path.abspath(__file__)), "save.json")
 
 # --- OPTIMIZATION ---
 _FONTS = {}
@@ -172,8 +180,6 @@ class Game:
         
         self.is_fullscreen = False
         
-        # --- ФИКС БАГА С РАЗРЕШЕНИЕМ ---
-        # Узнаем реальный размер экрана, который дает Winlator
         info = pygame.display.Info()
         init_w = min(BASE_W, info.current_w)
         init_h = min(BASE_H, info.current_h)
@@ -182,9 +188,49 @@ class Game:
         pygame.display.set_caption("Neon Token Clicker HD")
         self.canvas = pygame.Surface((BASE_W, BASE_H))
         
+        self.load_game()
+        
         self.setup_ui()
         self.create_bg()
         self.create_glow()
+
+        self.save_timer = pygame.time.get_ticks()
+
+    def save_game(self):
+        data = {
+            "score": self.score, "clicks": self.clicks, "pwr": self.pwr,
+            "cps": self.cps, "p_cost": self.p_cost, "a_cost": self.a_cost,
+            "prestige_cores": self.prestige_cores
+        }
+        try:
+            with open(SAVE_FILE, "w", encoding="utf-8") as f:
+                json.dump(data, f, indent=4)
+        except Exception as e:
+            print(f"Ошибка сохранения: {e}")
+
+    def load_game(self):
+        try:
+            with open(SAVE_FILE, "r", encoding="utf-8") as f:
+                data = json.load(f)
+                self.score = data.get("score", 0)
+                self.clicks = data.get("clicks", 0)
+                self.pwr = data.get("pwr", 1)
+                self.cps = data.get("cps", 0)
+                self.p_cost = data.get("p_cost", 15)
+                self.a_cost = data.get("a_cost", 50)
+                self.prestige_cores = data.get("prestige_cores", 0)
+                self.prestige_mult = 1.0 + (self.prestige_cores * 1.5)
+        except FileNotFoundError:
+            pass
+        except Exception as e:
+            print(f"Ошибка загрузки: {e}")
+
+    def reset_progress(self):
+        self.score, self.clicks, self.pwr, self.cps = 0, 0, 1, 0
+        self.p_cost, self.a_cost = 15, 50
+        self.prestige_cores = 0
+        self.prestige_mult = 1.0
+        self.save_game()
 
     def create_bg(self):
         self.bg_surface = pygame.Surface((BASE_W, BASE_H))
@@ -234,15 +280,21 @@ class Game:
 
         self.b_prestige = pygame.Rect((BASE_W - int(320*sc))//2, int(490*sc), int(320*sc), int(45*sc))
 
+        # Настройки (Поправлены координаты)
         self.r_settings_bg = pygame.Rect(int(200*sc), int(100*sc), int(880*sc), int(520*sc))
+        
         self.b_fps_30 = pygame.Rect(int(350*sc), int(220*sc), int(100*sc), int(45*sc))
         self.b_fps_60 = pygame.Rect(int(470*sc), int(220*sc), int(100*sc), int(45*sc))
         self.b_fps_120 = pygame.Rect(int(590*sc), int(220*sc), int(100*sc), int(45*sc))
         self.b_fps_inf = pygame.Rect(int(710*sc), int(220*sc), int(100*sc), int(45*sc))
+        
         self.b_gfx_low = pygame.Rect(int(350*sc), int(340*sc), int(130*sc), int(45*sc))
         self.b_gfx_med = pygame.Rect(int(500*sc), int(340*sc), int(130*sc), int(45*sc))
         self.b_gfx_high = pygame.Rect(int(650*sc), int(340*sc), int(130*sc), int(45*sc))
-        self.b_close = pygame.Rect(int(560*sc), int(530*sc), int(160*sc), int(45*sc))
+        
+        # Кнопки сдвинуты вниз панели
+        self.b_reset = pygame.Rect(int(350*sc), int(530*sc), int(200*sc), int(45*sc))
+        self.b_close = pygame.Rect(int(580*sc), int(530*sc), int(150*sc), int(45*sc))
 
     def toggle_fullscreen(self):
         self.is_fullscreen = not self.is_fullscreen
@@ -281,6 +333,7 @@ class Game:
             
             if self.snd_on and snd_prestige: snd_prestige.play()
             self.floating_texts.append(FloatingText(BASE_W//2, BASE_H//2, f"PRESTIGE! +{gain} CORES", NEON_PURPLE, 42, speed=1.5))
+            self.save_game()
 
     def handle_click(self, mx, my):
         if self.state == "settings":
@@ -295,7 +348,13 @@ class Game:
                 self.gfx_level = 1; self.create_bg()
             elif self.b_gfx_high.collidepoint(mx, my): 
                 self.gfx_level = 2; self.create_bg()
-                
+            
+            elif self.b_reset.collidepoint(mx, my):
+                self.reset_progress()
+                self.state = "playing"
+                self.floating_texts.append(FloatingText(BASE_W//2, BASE_H//2, "PROGRESS RESET", NEON_PINK, 36))
+                if self.snd_on and snd_buy: snd_buy.play()
+
             elif self.b_close.collidepoint(mx, my):
                 self.state = "playing"
             return
@@ -372,6 +431,7 @@ class Game:
             draw_aa_circle(surf, TXT_MAIN, (int(ex), int(ey)), 4)
 
     def draw_settings(self, mx, my):
+        sc = self.sc
         overlay = pygame.Surface((BASE_W, BASE_H))
         overlay.set_alpha(220)
         overlay.fill((5, 5, 8))
@@ -405,11 +465,17 @@ class Game:
             t = get_text(txt, 20, TXT_MAIN)
             self.canvas.blit(t, t.get_rect(center=r.center))
 
+        # Текст престижа (поднят выше, чтобы не мешать кнопкам)
         p_txt = get_text(f"PRESTIGE CORES: {self.prestige_cores}", 24, NEON_PURPLE)
-        self.canvas.blit(p_txt, p_txt.get_rect(center=(self.r_settings_bg.centerx, self.r_settings_bg.bottom - 110)))
+        self.canvas.blit(p_txt, p_txt.get_rect(center=(self.r_settings_bg.centerx, int(430*sc))))
         m_txt = get_text(f"INCOME MULTIPLIER: x{self.prestige_mult:.1f}", 24, NEON_PURPLE)
-        self.canvas.blit(m_txt, m_txt.get_rect(center=(self.r_settings_bg.centerx, self.r_settings_bg.bottom - 80)))
+        self.canvas.blit(m_txt, m_txt.get_rect(center=(self.r_settings_bg.centerx, int(465*sc))))
             
+        # Кнопки в самом низу
+        pygame.draw.rect(self.canvas, (180, 50, 50), self.b_reset, border_radius=8)
+        t = get_text("RESET DATA", 20, TXT_MAIN)
+        self.canvas.blit(t, t.get_rect(center=self.b_reset.center))
+
         pygame.draw.rect(self.canvas, NEON_PINK, self.b_close, border_radius=8)
         t = get_text("BACK", 24, TXT_MAIN)
         self.canvas.blit(t, t.get_rect(center=self.b_close.center))
@@ -524,7 +590,7 @@ class Game:
         if self.state == "settings":
             self.draw_settings(mx, my)
 
-        # --- УМНОЕ МАСШТАБИРОВАНИЕ ---
+        # Render
         screen_w, screen_h = self.screen.get_size()
         if screen_w == BASE_W and screen_h == BASE_H:
             self.screen.blit(self.canvas, (0, 0))
@@ -537,7 +603,7 @@ class Game:
             else:
                 scaled_canvas = pygame.transform.scale(self.canvas, (new_w, new_h))
                 
-            self.screen.fill((0, 0, 0)) # Черный фон для полос
+            self.screen.fill((0, 0, 0))
             offset_x = (screen_w - new_w) // 2
             offset_y = (screen_h - new_h) // 2
             self.screen.blit(scaled_canvas, (offset_x, offset_y))
@@ -554,6 +620,10 @@ class Game:
             dt = (now - last_time) / 16.666
             last_time = now
             
+            if now - self.save_timer > 10000:
+                self.save_game()
+                self.save_timer = now
+
             raw_mx, raw_my = pygame.mouse.get_pos()
             screen_w, screen_h = self.screen.get_size()
             scale = min(screen_w / BASE_W, screen_h / BASE_H)
@@ -564,7 +634,9 @@ class Game:
 
             for e in pygame.event.get():
                 if e.type == pygame.QUIT:
-                    pygame.quit(); sys.exit()
+                    self.save_game()
+                    pygame.quit()
+                    sys.exit()
                 elif e.type == pygame.VIDEORESIZE:
                     if not self.is_fullscreen:
                         self.screen = pygame.display.set_mode((e.w, e.h), pygame.RESIZABLE)
